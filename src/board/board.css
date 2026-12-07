@@ -1,0 +1,328 @@
+/* The floating board window: a white panel with a hairline edge and a soft lift, so it reads
+   as floating above the page without a heavy frame. Above the toolbar, below dialogs. */
+.ib-window {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface, #fff);
+  color: var(--ink, #1d1d1f);
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.07), 0 2px 4px rgb(0 0 0 / 0.04), 0 12px 32px rgb(0 0 0 / 0.14);
+  font: 13px/1.35 var(--font, system-ui, sans-serif);
+  user-select: none;
+}
+
+.ib-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 6px 0 14px;
+  cursor: grab;
+  touch-action: none;
+}
+.ib-bar:active {
+  cursor: grabbing;
+}
+.ib-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2, #5c6066);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ib-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink, #1d1d1f);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease, ease-out), color 0.15s var(--ease, ease-out);
+}
+.ib-button:hover {
+  background: var(--hover, #f1f2f4);
+}
+.ib-button:active {
+  background: var(--press, #e6e8eb);
+}
+
+/* The evaluation bar and the framed board, side by side. The bar takes no room while the engine is off. */
+.ib-stage {
+  display: flex;
+  gap: 0;
+  padding: 0 10px;
+}
+.ib-engine-on .ib-stage {
+  gap: 6px;
+}
+.ib-eval {
+  position: relative;
+  flex: none;
+  width: 0;
+  border-radius: 4px;
+  background: #262d3d;
+  box-shadow: inset 0 0 0 1px #262d3d;
+  overflow: hidden;
+}
+/* Above the fill, so White's pale share keeps an edge against the white window. */
+.ib-eval::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid #3b4459;
+  border-radius: inherit;
+}
+.ib-engine-on .ib-eval {
+  width: 8px;
+}
+/* White's share, growing from White's side of the board. */
+.ib-eval-fill {
+  position: absolute;
+  inset: 0;
+  background: #eeeeee;
+  transform: scaleY(0.5);
+  transform-origin: bottom;
+  transition: transform 0.4s var(--ease, ease-out);
+}
+.ib-flipped .ib-eval-fill {
+  transform-origin: top;
+}
+
+/* ChessBase's board: a slate-navy frame with a lighter, bevelled rim, and the
+   coordinates printed in the frame rather than on the squares. */
+.ib-frame {
+  --band: 15px;
+  flex: 1;
+  min-width: 0;
+  padding: var(--band);
+  border: 3px solid;
+  border-color: #5c6a8c #445174 #3e4d71 #445174;
+  border-radius: 9px;
+  background: #3b4459;
+}
+
+/* The board is square: its height follows its width. */
+.ib-board {
+  aspect-ratio: 1;
+  box-shadow: 0 0 0 1px #2c3345;
+}
+.ib-board .cg-wrap {
+  width: 100%;
+  height: 100%;
+}
+
+/* Pale grey and slate blue, as ChessBase draws them. Top-left is light. */
+.ib-board cg-board {
+  --sq-light: #eeeeee;
+  --sq-dark: #7c91be;
+  background-color: var(--sq-light);
+  background-image: conic-gradient(var(--sq-dark) 90deg, var(--sq-light) 90deg 180deg, var(--sq-dark) 180deg 270deg, var(--sq-light) 270deg);
+  background-size: 25% 25%;
+}
+/* Pieces cast a small shadow down and to the right, which lifts them off the flat squares. */
+.ib-board piece {
+  filter: drop-shadow(0.06em 0.09em 0.04em rgb(0 0 0 / 0.3));
+}
+.ib-board piece.dragging {
+  filter: drop-shadow(0.15em 0.25em 0.12em rgb(0 0 0 / 0.3));
+}
+/* Warm marks, so they read on both the grey and the blue squares. */
+.ib-board cg-board square.last-move {
+  background-color: rgb(246 205 82 / 0.5);
+}
+.ib-board cg-board square.selected {
+  background-color: rgb(246 205 82 / 0.75);
+}
+.ib-board cg-board square.move-dest {
+  background: radial-gradient(rgb(30 36 52 / 0.3) 21%, transparent 22%);
+}
+.ib-board cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 0%, transparent 78%, rgb(30 36 52 / 0.3) 79%);
+}
+.ib-board cg-board square.move-dest:hover {
+  background: rgb(246 205 82 / 0.45);
+}
+.ib-board cg-board square.check {
+  background: radial-gradient(ellipse at center, rgb(220 38 38 / 0.9) 0%, rgb(220 38 38 / 0.55) 30%, rgb(220 38 38 / 0) 75%);
+}
+
+/* Coordinates in the frame: ranks down the left edge, files along the bottom. */
+.ib-board.cg-wrap coords {
+  color: #b9c2d6;
+  font: 600 10px/1 var(--font, system-ui, sans-serif);
+  opacity: 1;
+}
+.ib-board.cg-wrap coords.ranks {
+  left: calc(-1 * var(--band));
+  top: 0;
+  width: var(--band);
+}
+.ib-board.cg-wrap coords.files {
+  left: 0;
+  bottom: calc(-1 * var(--band));
+  height: var(--band);
+  text-transform: lowercase;
+}
+.ib-board.cg-wrap coords coord {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  transform: none;
+}
+
+/* The line being followed, one row. */
+.ib-strip {
+  display: flex;
+  gap: 2px;
+  padding: 10px 10px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  min-height: 26px;
+}
+.ib-strip::-webkit-scrollbar {
+  display: none;
+}
+.ib-move {
+  flex: none;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink, #1d1d1f);
+  font: 500 13px/1.5 var(--font, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.12s var(--ease, ease-out);
+}
+.ib-move:hover {
+  background: var(--hover, #f1f2f4);
+}
+.ib-current,
+.ib-current:hover {
+  color: var(--accent-ink, #fff);
+  background: var(--accent, #1a6ae0);
+}
+.ib-caption {
+  padding: 2px 4px;
+  color: var(--ink-2, #5c6066);
+}
+/* The reader's own moves, and the book moves they branched away from. */
+.ib-own {
+  color: var(--idea, #7a3fd1);
+}
+.ib-own.ib-current,
+.ib-own.ib-current:hover {
+  color: #fff;
+  background: var(--idea, #7a3fd1);
+}
+.ib-left-behind {
+  color: var(--ink-3, #8b9096);
+}
+
+.ib-engine {
+  min-height: 18px;
+  padding: 2px 14px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2, #5c6066);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ib-window:not(.ib-engine-on) .ib-engine {
+  display: none;
+}
+.ib-score {
+  color: var(--ink, #1d1d1f);
+  font-weight: 600;
+}
+
+.ib-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px 10px;
+}
+.ib-pill {
+  height: 30px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--line-strong, #d3d5d8);
+  font-size: 12px;
+  font-weight: 500;
+}
+.ib-controls .ib-engine-toggle {
+  margin-left: auto;
+  color: var(--ink-2, #5c6066);
+}
+.ib-controls .ib-engine-toggle.ib-pressed {
+  border-color: transparent;
+  color: var(--accent, #1a6ae0);
+  background: var(--accent-soft, rgb(26 106 224 / 0.12));
+}
+/* "Book" only means something while the reader is off the book line. */
+.ib-controls .ib-book {
+  display: none;
+  margin-left: 6px;
+  border-color: transparent;
+  color: var(--idea, #7a3fd1);
+  background: rgb(122 63 209 / 0.1);
+}
+.ib-exploring .ib-controls .ib-book {
+  display: inline-flex;
+}
+
+.ib-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(135deg, transparent 55%, #c3c6ca 55% 62%, transparent 62% 72%, #c3c6ca 72% 79%, transparent 79%);
+}
+
+/* A single position has no line to step along, but the engine switch stays. */
+.ib-still:not(.ib-exploring) .ib-controls .ib-button:not(.ib-engine-toggle) {
+  display: none;
+}
+
+/* Collapsed: just the title bar, as a pill. */
+.ib-collapsed > :not(.ib-bar) {
+  display: none;
+}
+.ib-collapsed {
+  width: auto !important;
+  max-width: 280px;
+  border-radius: 999px;
+}
+
+/* The move now on the board, marked on the page. */
+.ink-mark.ink-active {
+  background: rgb(26 106 224 / 0.3);
+  outline: 2px solid var(--accent, #1a6ae0);
+  outline-offset: 1px;
+}
+.ink-plan.ink-active {
+  background: rgb(122 63 209 / 0.16);
+  outline-color: var(--idea, #7a3fd1);
+}
+.ink-diagram.ink-active {
+  background: rgb(26 106 224 / 0.06);
+}

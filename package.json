@@ -1,0 +1,58 @@
+{
+  "name": "inkboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Chrome extension that makes the moves in any chess-book PDF clickable and shows them on a floating board with Stockfish.",
+  "keywords": [
+    "chess",
+    "pdf",
+    "chrome-extension",
+    "chessground",
+    "stockfish",
+    "ocr"
+  ],
+  "homepage": "https://github.com/itsnauman/inkboard#readme",
+  "bugs": {
+    "url": "https://github.com/itsnauman/inkboard/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itsnauman/inkboard.git"
+  },
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "bakeoff": "node --env-file=.env harness/run.ts",
+    "predev": "node scripts/copy-assets.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/copy-assets.mjs",
+    "build": "tsc --noEmit && vite build",
+    "e2e": "npm run build && node --env-file=.env harness/e2e.ts",
+    "fixtures": "node harness/make-fixtures.ts",
+    "sample:digital": "node harness/make-sample.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/open-sans": "^5.3.0",
+    "@lichess-org/chessground": "^10.5.0",
+    "chess.js": "^1.4.0",
+    "lucide": "^1.88.0",
+    "pdfjs-dist": "^6.5.438",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@puppeteer/browsers": "^3.3.1",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@types/chrome": "^0.3.9",
+    "@types/node": "^26.6.11",
+    "puppeteer-core": "^26.0.0",
+    "stockfish": "^19.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

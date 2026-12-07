@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inkboard</title>
+    <link rel="icon" href="/icons/icon-32.png" type="image/png" />
+    <link rel="stylesheet" href="/src/reader/reader.css" />
+  </head>
+  <body>
+    <header id="toolbar">
+      <div class="tb-side tb-start">
+        <button id="home" class="tb-icon tb-logo" title="Library" aria-label="Inkboard library"><img src="/icons/icon-128.png" alt="" width="26" height="26" /></button>
+        <button id="open-settings" class="tb-icon" data-icon="settings" title="Settings" aria-label="Settings"></button>
+      </div>
+      <span id="title"></span>
+      <div class="tb-side tb-end">
+        <span id="status" role="status"></span>
+        <button id="read-all" class="tb-text" title="Read every remaining page of this book in the background" hidden>Read whole book</button>
+        <div class="tb-reading">
+          <span class="tb-divider"></span>
+          <button id="prev" class="tb-icon" data-icon="chevron-left" title="Previous page" aria-label="Previous page"></button>
+          <label class="tb-page">
+            <input id="page-number" type="number" min="1" value="1" aria-label="Page" />
+            <span id="page-count">/ 0</span>
+          </label>
+          <button id="next" class="tb-icon" data-icon="chevron-right" title="Next page" aria-label="Next page"></button>
+          <span class="tb-divider"></span>
+          <button id="zoom-out" class="tb-icon" data-icon="zoom-out" title="Zoom out" aria-label="Zoom out"></button>
+          <button id="zoom-fit" class="tb-icon" data-icon="fit-width" title="Fit page width" aria-label="Fit page width"></button>
+          <button id="zoom-in" class="tb-icon" data-icon="zoom-in" title="Zoom in" aria-label="Zoom in"></button>
+        </div>
+      </div>
+    </header>
+
+    <main id="shelf" hidden>
+      <div id="drop">
+        <span class="drop-icon" data-icon="upload" data-icon-size="28"></span>
+        <h1>Open a chess book</h1>
+        <p id="notice" hidden></p>
+        <p class="drop-hint">Drop a PDF anywhere on this page, or <button id="pick" class="link">choose a file</button></p>
+        <button id="grant" class="button" hidden></button>
+        <input id="file" type="file" accept="application/pdf,.pdf" hidden />
+      </div>
+      <section id="recent" hidden>
+        <h2>Recent</h2>
+        <ul id="recent-list"></ul>
+      </section>
+    </main>
+
+    <div id="viewerContainer" hidden>
+      <div id="viewer" class="pdfViewer"></div>
+    </div>
+
+    <dialog id="whole-book">
+      <form method="dialog">
+        <h2>Read the whole book</h2>
+        <p id="whole-book-estimate"></p>
+        <p class="hint">
+          Pages are read in the background, starting from where you are. You can keep reading meanwhile, and pause at any
+          time; pages already read are kept.
+        </p>
+        <menu>
+          <button value="cancel">Cancel</button>
+          <button id="whole-book-start" value="start">Start</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <dialog id="settings">
+      <form method="dialog">
+        <h2>Settings</h2>
+        <label>
+          OpenRouter API key
+          <input id="set-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-…" />
+        </label>
+        <label>
+          Vision model
+          <input id="set-model" type="text" spellcheck="false" />
+        </label>
+        <label class="check">
+          <input id="set-auto" type="checkbox" />
+          Read pages automatically as I turn to them
+        </label>
+        <p class="hint">
+          To read a page, Inkboard sends an image of it to OpenRouter and the model's provider. Each page is sent once and
+          the result is kept on this computer. The key is stored only in this browser.
+        </p>
+        <menu>
+          <button value="cancel">Cancel</button>
+          <button id="set-save" value="save">Save</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/reader/main.ts"></script>
+  </body>
+</html>

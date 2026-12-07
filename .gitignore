@@ -1,0 +1,32 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.zip
+
+# Secrets: the OpenRouter key lives in .env
+.env
+.env.*
+
+# Books. Only public-domain samples are committed, under tests/fixtures/books;
+# anything you read with the harness goes in pdfs/ and stays on your machine.
+pdfs/
+*.pdf
+!tests/fixtures/books/*.pdf
+
+# Harness caches, reports and Chrome for Testing
+harness/out/
+
+# Run-time assets copied from node_modules by scripts/copy-assets.mjs
+public/pdfjs/
+public/tesseract/
+public/stockfish/
+
+# Your own piece set, for personal use only
+assets/pieces/custom/
+
+# Editors, OS and logs
+.DS_Store
+.vscode/
+.idea/
+*.log
+coverage/
