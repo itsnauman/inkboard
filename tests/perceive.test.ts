@@ -123,6 +123,46 @@ describe('diagrams from pixels', () => {
   });
 });
 
+/**
+ * A board as chess software draws it: flat grey squares, a bevelled frame (a dark
+ * line on the top and left only), black pieces with light details, cream white pieces.
+ */
+function drawFlatBoard(pieces: Record<string, 'w' | 'b'>): GrayImage {
+  const W = 700, H = 900, cell = 50, x0 = 150, y0 = 200, band = 10;
+  const data = new Uint8Array(W * H).fill(255);
+  const set = (x: number, y: number, v: number) => (data[y * W + x] = v);
+  for (let y = y0 - band; y < y0 + 8 * cell + band; y++) {
+    for (let x = x0 - band; x < x0 + 8 * cell + band; x++) set(x, y, x === x0 - band || y === y0 - band ? 60 : 192);
+  }
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const fill = (r + c) % 2 ? 126 : 216;
+      const piece = pieces[`${r},${c}`];
+      for (let y = 0; y < cell; y++) {
+        for (let x = 0; x < cell; x++) {
+          const d = Math.hypot(x - 25, y - 25);
+          let v = fill;
+          if (piece === 'b' && d < 15) v = Math.abs(d - 8) < 1 ? 245 : 20;
+          if (piece === 'w' && d < 15) v = d > 13 ? 20 : 240;
+          set(x0 + c * cell + x, y0 + r * cell + y, v);
+        }
+      }
+    }
+  }
+  return { width: W, height: H, data };
+}
+
+describe('diagrams drawn with flat fills', () => {
+  // Black on light and dark squares, white on light and dark squares.
+  const img = drawFlatBoard({ '0,0': 'b', '0,5': 'b', '0,6': 'b', '3,7': 'w', '6,1': 'w', '7,5': 'w', '7,6': 'w', '2,1': 'b' });
+
+  it('finds which squares hold a piece, and which pieces on dark squares are white', () => {
+    const found = findDiagrams(img);
+    expect(found).toHaveLength(1);
+    expect(occupancy(img, found[0]!)).toEqual(['X....XX.', '........', '.X......', '.......X', '........', '........', '.W......', '.....XW.']);
+  });
+});
+
 describe('checking a diagram reading', () => {
   const rows = ['r...k..r', 'pppppppp', '........', '........', '........', '........', 'PPPPPPPP', 'R...K..R'];
 

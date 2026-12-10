@@ -11,7 +11,7 @@ import { applyColours, readDiagramChecked } from './read-diagram.ts';
 import type { PagePerception, PerceivedDiagram, PerceivedItem, Token } from './types.ts';
 
 /** Bump the suffix when preparation changes in a way that moves token ids or diagram boxes. */
-export const PREPARE_VERSION = 'prep5';
+export const PREPARE_VERSION = 'prep6';
 /** Cached readings are only valid for the prompts and preparation they were made with. */
 export const PIPELINE_VERSION = `${PREPARE_VERSION}.${PAGE_PROMPT_VERSION}.${DIAGRAM_PROMPT_VERSION}`;
 

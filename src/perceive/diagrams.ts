@@ -146,32 +146,46 @@ export function findDiagrams(img: GrayImage): FracBox[] {
 /**
  * The detected box includes the frame, which can be several pixels thick. Step
  * in from each side past every line that is ink nearly all the way across, so
- * that the 8x8 grid is laid over the squares themselves.
+ * that the 8x8 grid is laid over the squares themselves. With `even`, also
+ * past lines of one even shade all the way across: the grey or bevelled frames
+ * of flat-filled boards. A line through the squares is neither: it crosses light
+ * and dark squares in turn. (Scans are too uneven for the second test.)
  */
-function insideFrame(box: FracBox, w: number, h: number, isInk: (x: number, y: number) => boolean): PixelBox {
+function insideFrame(box: FracBox, img: GrayImage, isInk: (x: number, y: number) => boolean, even: boolean): PixelBox {
+  const { width: w, height: h, data } = img;
   const x0 = Math.round(box[0] * w);
   const y0 = Math.round(box[1] * h);
   const x1 = Math.round(box[2] * w);
   const y1 = Math.round(box[3] * h);
   const reach = Math.round(0.06 * (x1 - x0));
-  const inkAcross = (fixed: number, from: number, to: number, horizontal: boolean): number => {
+  const value = (x: number, y: number) => (x >= 0 && y >= 0 && x < w && y < h ? data[y * w + x]! : 255);
+  const isFrame = (fixed: number, from: number, to: number, horizontal: boolean): boolean => {
     let n = 0;
-    for (let v = from; v < to; v++) if (horizontal ? isInk(v, fixed) : isInk(fixed, v)) n++;
-    return n / Math.max(1, to - from);
+    let lo = 255;
+    let hi = 0;
+    for (let v = from; v < to; v++) {
+      const x = horizontal ? v : fixed;
+      const y = horizontal ? fixed : v;
+      if (isInk(x, y)) n++;
+      const g = value(x, y);
+      if (g < lo) lo = g;
+      if (g > hi) hi = g;
+    }
+    return n / Math.max(1, to - from) > 0.7 || (even && hi - lo < 24);
   };
   const mx = Math.round(0.1 * (x1 - x0));
   const my = Math.round(0.1 * (y1 - y0));
   // For one side: the deepest frame line within reach, as an offset from that side.
-  const depth = (lineAt: (offset: number) => number): number => {
+  const depth = (isLine: (offset: number) => boolean): number => {
     let deepest = 0;
-    for (let o = 0; o <= reach; o++) if (lineAt(o) > 0.7) deepest = o + 1;
+    for (let o = 0; o <= reach; o++) if (isLine(o)) deepest = o + 1;
     return deepest;
   };
   return {
-    x0: x0 + depth((o) => inkAcross(x0 + o, y0 + my, y1 - my, false)),
-    x1: x1 - depth((o) => inkAcross(x1 - 1 - o, y0 + my, y1 - my, false)),
-    y0: y0 + depth((o) => inkAcross(y0 + o, x0 + mx, x1 - mx, true)),
-    y1: y1 - depth((o) => inkAcross(y1 - 1 - o, x0 + mx, x1 - mx, true)),
+    x0: x0 + depth((o) => isFrame(x0 + o, y0 + my, y1 - my, false)),
+    x1: x1 - depth((o) => isFrame(x1 - 1 - o, y0 + my, y1 - my, false)),
+    y0: y0 + depth((o) => isFrame(y0 + o, x0 + mx, x1 - mx, true)),
+    y1: y1 - depth((o) => isFrame(y1 - 1 - o, x0 + mx, x1 - mx, true)),
   };
 }
 
@@ -190,12 +204,17 @@ function insideFrame(box: FracBox, w: number, h: number, isInk: (x: number, y: n
 export function occupancy(img: GrayImage, outer: FracBox): string[] | null {
   const { width: w, height: h, data } = img;
   const isInk = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && data[y * w + x]! < 128;
-  const inner = insideFrame(outer, w, h, isInk);
+  const inner = insideFrame(outer, img, isInk, false);
+  if ((inner.x1 - inner.x0) / 8 < 24) return null;
+  return shadedOccupancy(img, inner, isInk) ?? flatOccupancy(img, insideFrame(outer, img, isInk, true));
+}
+
+/** Boards whose dark squares are shaded with ink: hatching, stipple, or a mid-grey screen. */
+function shadedOccupancy(img: GrayImage, inner: PixelBox, isInk: (x: number, y: number) => boolean): string[] | null {
   const bx = inner.x0;
   const by = inner.y0;
   const cw = (inner.x1 - inner.x0) / 8;
   const ch = (inner.y1 - inner.y0) / 8;
-  if (cw < 24) return null;
   const half = Math.max(1, Math.round(cw / 22)); // window of about a tenth of a square
 
   const ink: number[] = [];
@@ -247,6 +266,80 @@ export function occupancy(img: GrayImage, outer: FracBox): string[] | null {
         // can be as dense with ink as a black piece. So only white is ever asserted.
         row += ink[i]! > shade + 0.12 || clear[i]! > 0.005 ? 'X' : '.';
       }
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** How far a pixel must be from its square's fill to belong to a piece. */
+const FILL_DELTA = 40;
+
+/**
+ * Boards drawn with flat fills, as born-digital books and screenshots of chess
+ * software are: every square is one even grey, and a piece is whatever differs
+ * from it. Each square's fill is taken from its corners, which pieces leave
+ * clear. A white piece on a dark square is mostly lighter than the fill, while
+ * a black one is mostly darker, with at most thin light details.
+ */
+function flatOccupancy(img: GrayImage, inner: PixelBox): string[] | null {
+  const { width: w, data } = img;
+  const cw = (inner.x1 - inner.x0) / 8;
+  const ch = (inner.y1 - inner.y0) / 8;
+  const at = (x: number, y: number) => data[Math.round(y) * w + Math.round(x)]!;
+  const r2 = Math.max(1, Math.round(cw / 25));
+
+  const fill: number[] = [];
+  const lighter: number[] = [];
+  const darker: number[] = [];
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const corners: number[] = [];
+      for (const [fx, fy] of [[0.08, 0.08], [0.92, 0.08], [0.08, 0.92], [0.92, 0.92]] as const) {
+        for (let dy = -r2; dy <= r2; dy++) {
+          for (let dx = -r2; dx <= r2; dx++) corners.push(at(inner.x0 + (c + fx) * cw + dx, inner.y0 + (r + fy) * ch + dy));
+        }
+      }
+      corners.sort((a, b) => a - b);
+      const bg = corners[corners.length >> 1]!;
+      let light = 0, dark = 0, n = 0;
+      for (let y = Math.round(inner.y0 + (r + 0.15) * ch); y < inner.y0 + (r + 0.85) * ch; y++) {
+        for (let x = Math.round(inner.x0 + (c + 0.15) * cw); x < inner.x0 + (c + 0.85) * cw; x++) {
+          n++;
+          const v = data[y * w + x]!;
+          if (v > bg + FILL_DELTA) light++;
+          else if (v < bg - FILL_DELTA) dark++;
+        }
+      }
+      fill.push(bg);
+      lighter.push(light / n);
+      darker.push(dark / n);
+    }
+  }
+
+  const isDark = (i: number) => (Math.floor(i / 8) + (i % 8)) % 2 === 1;
+  const all = [...Array(64).keys()];
+  const darkIdx = all.filter(isDark);
+  const lightIdx = all.filter((i) => !isDark(i));
+  const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1]!;
+  const spread = (v: number[]) => {
+    const s = [...v].sort((a, b) => a - b);
+    return s[Math.floor(s.length * 0.75)]! - s[Math.floor(s.length * 0.25)]!;
+  };
+  const changed = (i: number) => lighter[i]! + darker[i]!;
+  // Two even fills, clearly apart, and the emptier squares of each colour untouched.
+  const lightFills = lightIdx.map((i) => fill[i]!);
+  const darkFills = darkIdx.map((i) => fill[i]!);
+  if (median(lightFills) - median(darkFills) < 25 || spread(lightFills) > 12 || spread(darkFills) > 12) return null;
+  if (quartile(lightIdx.map(changed)) > 0.01 || quartile(darkIdx.map(changed)) > 0.01) return null;
+
+  const rows: string[] = [];
+  for (let r = 0; r < 8; r++) {
+    let row = '';
+    for (let c = 0; c < 8; c++) {
+      const i = r * 8 + c;
+      if (changed(i) <= 0.04) row += '.';
+      else row += isDark(i) && lighter[i]! > 0.2 && lighter[i]! > darker[i]! ? 'W' : 'X';
     }
     rows.push(row);
   }
