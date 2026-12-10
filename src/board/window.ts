@@ -142,8 +142,8 @@ export class BoardWindow {
         // Idea arrows in the page's idea colour; the engine's suggestion fainter, in the accent.
         // These are merged into the default brushes, which the type insists on listing.
         brushes: {
-          idea: { key: 'idea', color: '#7a3fd1', opacity: 0.85, lineWidth: 10 },
-          engine: { key: 'engine', color: '#1a6ae0', opacity: 0.45, lineWidth: 14 },
+          idea: { key: 'idea', color: '#c2581a', opacity: 0.9, lineWidth: 10 },
+          engine: { key: 'engine', color: '#0d7480', opacity: 0.5, lineWidth: 14 },
         } as Partial<DrawBrushes> as DrawBrushes,
       },
     });

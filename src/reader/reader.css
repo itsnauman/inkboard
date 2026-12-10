@@ -1,36 +1,44 @@
-/* Flat and quiet: white surfaces, hairline borders, outline icons, one blue accent.
-   The page is the content; the chrome stays out of its way. */
+/* Frost and slate: a cool off-white ground, slate ink, hairline borders, outline icons and
+   one teal accent. The book page is the content; the chrome stays out of its way.
+   Ideas and the reader's own moves are burnt orange, so they never read as the book's line. */
 
-/* Open Sans, bundled with the extension (SIL Open Font License). */
-@import '@fontsource-variable/open-sans';
+/* Instrument Sans for the interface, DM Mono for moves, page numbers and keys.
+   Both are bundled with the extension (SIL Open Font License). */
+@import '@fontsource-variable/instrument-sans/wght.css';
+@import '@fontsource/dm-mono/latin-400.css';
+@import '@fontsource/dm-mono/latin-500.css';
 
 :root {
   --bar: 52px;
-  --font: 'Open Sans Variable', 'Open Sans', system-ui, sans-serif;
+  --font: 'Instrument Sans Variable', system-ui, sans-serif;
+  --mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --surface: #ffffff;
-  --canvas: #f1f2f3;
-  --ink: #1d1d1f;
-  --ink-2: #5c6066;
-  --ink-3: #8b9096;
-  --line: #e4e5e7;
-  --line-strong: #d3d5d8;
-  --hover: #f1f2f4;
-  --press: #e6e8eb;
+  --ground: #f7f9fa;
+  --canvas: #e9eef0;
+  --ink: #1f3038;
+  --ink-2: #5d6b72;
+  --ink-3: #8a979d;
+  --line: #dee5e8;
+  --line-strong: #c8d2d7;
+  --hover: #eef2f4;
+  --press: #e2e8eb;
 
-  --accent: #1a6ae0;
+  --accent: #0d7480;
+  --accent-hover: #0a606a;
   --accent-ink: #ffffff;
-  --accent-soft: rgb(26 106 224 / 0.12);
-  --idea: #7a3fd1;
-  --warn: #9a5b00;
-  --warn-soft: #fdf4e2;
+  --accent-soft: rgb(13 116 128 / 0.14);
+  --idea: #b4541a;
+  --idea-soft: rgb(180 84 26 / 0.12);
+  --warn: #8a5300;
+  --warn-soft: #fbf2e2;
   --error: #b42318;
   --error-soft: #fdf0ee;
 
-  --radius: 10px;
+  --radius: 8px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  font: 400 14px/1.45 var(--font);
+  font: 400 14px/1.5 var(--font);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -48,6 +56,9 @@ html:root {
 
 body {
   margin: 0;
+  background: var(--ground);
+}
+body.reading {
   background: var(--canvas);
 }
 
@@ -58,7 +69,7 @@ input {
 }
 
 ::selection {
-  background: rgb(26 106 224 / 0.22);
+  background: rgb(13 116 128 / 0.22);
 }
 
 :focus-visible {
@@ -133,14 +144,15 @@ input {
   height: 36px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius);
   background: transparent;
-  color: var(--ink);
+  color: var(--ink-2);
   cursor: pointer;
   transition: background-color 0.15s var(--ease);
 }
 .tb-icon:hover {
   background: var(--hover);
+  color: var(--ink);
 }
 .tb-icon:active {
   background: var(--press);
@@ -150,23 +162,27 @@ input {
 }
 .tb-logo img {
   display: block;
-  border-radius: 7px;
+  border-radius: 6px;
 }
 
 .tb-text {
   flex: none;
   height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--surface);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s var(--ease);
+  transition: background-color 0.15s var(--ease), transform 0.15s var(--ease);
 }
 .tb-text:hover {
-  background: var(--hover);
+  background: rgb(13 116 128 / 0.2);
+}
+.tb-text:active {
+  transform: scale(0.97);
 }
 
 .tb-divider {
@@ -197,8 +213,7 @@ input {
   align-items: baseline;
   gap: 4px;
   padding: 0 4px;
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
+  font: 14px var(--mono);
   cursor: text;
 }
 #page-number {
@@ -210,7 +225,7 @@ input {
   border-radius: 6px;
   background: transparent;
   text-align: right;
-  font-variant-numeric: tabular-nums;
+  font: inherit;
   appearance: textfield;
   transition: border-color 0.15s var(--ease);
 }
@@ -221,6 +236,7 @@ input {
 }
 #page-number:hover {
   border-color: var(--line-strong);
+  background: var(--surface);
 }
 #page-number:focus {
   border-color: var(--accent);
@@ -283,6 +299,7 @@ button.ink-chip {
 }
 button.ink-chip:hover {
   background: var(--hover);
+  color: var(--ink);
 }
 .ink-chip-ok {
   color: var(--accent);
@@ -321,14 +338,14 @@ button.ink-chip:hover {
   background: var(--accent-soft);
 }
 .ink-move:hover {
-  background: rgb(26 106 224 / 0.24);
+  background: rgb(13 116 128 / 0.28);
 }
 .ink-plan {
   border-bottom: 2px dotted var(--idea);
   border-radius: 0;
 }
 .ink-plan:hover {
-  background: rgb(122 63 209 / 0.12);
+  background: var(--idea-soft);
 }
 .ink-unresolved {
   border-bottom: 2px dashed var(--ink-3);
@@ -341,58 +358,62 @@ button.ink-chip:hover {
   transition: outline-color 0.15s var(--ease);
 }
 .ink-diagram:hover {
-  outline-color: rgb(26 106 224 / 0.6);
+  outline-color: rgb(13 116 128 / 0.6);
 }
 
-/* --- shelf --------------------------------------------------------------------------- */
+/* --- buttons ------------------------------------------------------------------------- */
 
-#shelf {
-  max-width: 600px;
-  margin: calc(var(--bar) + 64px) auto 64px;
-  padding: 0 24px;
-}
-#drop {
-  display: flex;
-  flex-direction: column;
+.button {
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 48px 32px;
-  border: 1.5px dashed var(--line-strong);
-  border-radius: 16px;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
   background: var(--surface);
-  text-align: center;
-  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease);
+  color: var(--ink);
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s var(--ease),
+    border-color 0.15s var(--ease),
+    transform 0.15s var(--ease);
 }
-body.dragging #drop {
-  border-color: var(--accent);
-  background: #f3f7fe;
-}
-.drop-icon {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: 12px;
-  border-radius: 50%;
+.button:hover {
   background: var(--hover);
+  transform: translateY(-1px);
+}
+.button:active {
+  transform: translateY(0) scale(0.98);
+}
+.button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.button.primary:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
   color: var(--ink-2);
 }
-#drop h1 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+.button.quiet:hover {
+  background: var(--hover);
+  color: var(--ink);
 }
-.drop-hint {
-  margin: 4px 0 0;
-  color: var(--ink-2);
-}
+
 .link {
   padding: 0;
   border: 0;
   background: none;
   color: var(--accent);
-  font-weight: 500;
+  font-weight: 550;
   cursor: pointer;
   text-decoration: underline;
   text-decoration-color: transparent;
@@ -402,62 +423,200 @@ body.dragging #drop {
 .link:hover {
   text-decoration-color: currentColor;
 }
-#notice {
-  max-width: 46ch;
-  margin: 16px 0 4px;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  background: var(--warn-soft);
-  color: var(--warn);
-  text-align: left;
-}
-.button,
-#settings menu button,
-#whole-book menu button {
-  height: 36px;
-  padding: 0 18px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.15s var(--ease);
-}
-.button:hover,
-#settings menu button:hover,
-#whole-book menu button:hover {
-  background: var(--hover);
-}
-#grant {
-  margin-top: 16px;
+
+/* --- shelf --------------------------------------------------------------------------- */
+
+#shelf {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: calc(var(--bar) + 80px) 40px 80px;
 }
 
-#recent h2 {
-  margin: 40px 0 4px;
-  color: var(--ink-2);
-  font-size: 13px;
+#drop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+  align-items: center;
+  gap: 64px;
+}
+#drop h1 {
+  margin: 0;
+  font-size: 44px;
   font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.032em;
+}
+.lede {
+  max-width: 34ch;
+  margin: 16px 0 32px;
+  color: var(--ink-2);
+  font-size: 17px;
+  line-height: 1.5;
+}
+.drop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.drop-hint {
+  color: var(--ink-3);
+}
+
+/* Something went wrong opening a book: what happened, and the one thing that may fix it. */
+.notice {
+  display: flex;
+  gap: 12px;
+  max-width: 48ch;
+  margin-top: 32px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.notice .ic {
+  margin-top: 2px;
+}
+.notice p {
+  margin: 0;
+}
+.notice .button {
+  height: 34px;
+  margin-top: 12px;
+  padding: 0 14px;
+  border-color: rgb(138 83 0 / 0.3);
+  background: transparent;
+  color: var(--warn);
+  font-size: 13px;
+}
+.notice .button:hover {
+  background: rgb(138 83 0 / 0.08);
+}
+
+.key-nudge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 28px 0 0;
+  color: var(--ink-2);
+}
+
+/* A drop anywhere on the page opens the book; while a file is held over it, say so. */
+body.dragging::after {
+  content: 'Drop the PDF to open it';
+  position: fixed;
+  inset: calc(var(--bar) + 12px) 12px 12px;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: 16px;
+  background: rgb(247 249 250 / 0.88);
+  color: var(--accent);
+  font-size: 18px;
+  font-weight: 550;
+  pointer-events: none;
+}
+
+/* What Inkboard does, shown with the real board: a page of text with its moves marked, and
+   the position of the marked move on a small floating board. */
+.demo {
+  position: relative;
+  margin: 0;
+  padding-bottom: 190px;
+}
+.demo-page {
+  width: 88%;
+  box-sizing: border-box;
+  padding: 28px 28px 20px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fffefb;
+  color: #2b2a27;
+  font: 16px/1.75 Georgia, 'Times New Roman', serif;
+  box-shadow: 0 1px 2px rgb(31 48 56 / 0.05);
+}
+.demo-page p {
+  margin: 0 0 12px;
+}
+.demo-fade {
+  -webkit-mask-image: linear-gradient(#000 20%, transparent);
+  mask-image: linear-gradient(#000 20%, transparent);
+}
+.demo-move {
+  padding: 1px 2px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  white-space: nowrap;
+}
+.demo-active {
+  background: rgb(13 116 128 / 0.28);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.demo-board {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 220px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px rgb(31 48 56 / 0.08),
+    0 2px 4px rgb(31 48 56 / 0.05),
+    0 16px 40px rgb(31 48 56 / 0.16);
+}
+.demo-board .ib-frame {
+  --band: 12px;
+}
+
+/* Books opened before, newest first. The whole row opens the book. */
+#recent {
+  margin-top: 88px;
+}
+#recent h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 550;
 }
 #recent-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
 }
 #recent-list li {
   position: relative;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 16px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 0 16px 0 18px;
+  transition: background-color 0.15s var(--ease);
+}
+#recent-list li + li {
+  border-top: 1px solid var(--line);
+}
+#recent-list li:hover {
+  background: var(--ground);
+}
+#recent-list .ic {
+  color: var(--ink-3);
+  transition: color 0.15s var(--ease), transform 0.2s var(--ease);
 }
 #recent-list a {
+  overflow: hidden;
   color: var(--ink);
   font-weight: 500;
   text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-/* The whole row opens the book. */
 #recent-list a::after {
   content: '';
   position: absolute;
@@ -466,107 +625,158 @@ body.dragging #drop {
 #recent-list li:hover a {
   color: var(--accent);
 }
-#recent-list span {
+#recent-list li:hover .ic:last-child {
+  color: var(--accent);
+  transform: translateX(2px);
+}
+.recent-detail {
   color: var(--ink-2);
-  font-size: 13px;
+  font: 13px var(--mono);
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 880px) {
+  #shelf {
+    padding: calc(var(--bar) + 48px) 24px 56px;
+  }
+  #drop {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+  }
+  #drop h1 {
+    font-size: 36px;
+  }
+  .demo {
+    max-width: 460px;
+  }
+  #recent {
+    margin-top: 64px;
+  }
+}
+@media (max-width: 520px) {
+  .recent-detail {
+    display: none;
+  }
 }
 
 /* --- dialogs ------------------------------------------------------------------------- */
 
 #settings,
 #whole-book {
-  width: min(440px, calc(100vw - 48px));
+  width: min(460px, calc(100vw - 48px));
   box-sizing: border-box;
-  padding: 24px;
+  padding: 28px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.06), 0 16px 48px rgb(0 0 0 / 0.16);
+  box-shadow:
+    0 0 0 1px rgb(31 48 56 / 0.06),
+    0 24px 64px rgb(31 48 56 / 0.22);
 }
 #settings::backdrop,
 #whole-book::backdrop {
-  background: rgb(20 22 26 / 0.32);
+  background: rgb(20 32 38 / 0.36);
 }
 #settings h2,
 #whole-book h2 {
-  margin: 0 0 16px;
-  font-size: 18px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  margin: 0 0 20px;
+  font-size: 20px;
+  font-weight: 550;
+  letter-spacing: -0.015em;
 }
-#settings label {
-  display: block;
-  margin: 16px 0;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-2);
+
+.field {
+  display: grid;
+  gap: 8px;
 }
-#settings label input:not([type='checkbox']) {
-  display: block;
+.field > span {
+  font-weight: 550;
+}
+.field input {
   box-sizing: border-box;
   width: 100%;
-  height: 40px;
-  margin-top: 6px;
+  height: 42px;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
-  font: 13px ui-monospace, SFMono-Regular, Menlo, monospace;
-  transition: border-color 0.15s var(--ease);
+  font: 14px var(--mono);
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
-#settings label input:not([type='checkbox']):focus {
+.field input:focus {
   border-color: var(--accent);
-  outline: 1px solid var(--accent);
-  outline-offset: 0;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: none;
 }
-#settings label.check {
+.field small {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.field a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+/* A checkbox drawn as a switch. */
+.switch {
   display: flex;
-  gap: 10px;
   align-items: center;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 400;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-weight: 550;
+  cursor: pointer;
 }
-#settings label.check input {
+.switch input {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--line-strong);
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease);
+}
+.switch input::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
   width: 16px;
   height: 16px;
-  margin: 0;
-  accent-color: var(--accent);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform 0.2s var(--ease);
 }
+.switch input:checked {
+  background: var(--accent);
+}
+.switch input:checked::before {
+  transform: translateX(16px);
+}
+
 #settings .hint,
-#whole-book .hint,
-#whole-book-estimate {
+#whole-book .hint {
+  margin: 16px 0 0;
   color: var(--ink-2);
   font-size: 13px;
 }
 #whole-book-estimate {
-  color: var(--ink);
-  font-size: 14px;
+  margin: 0;
 }
 #settings menu,
 #whole-book menu {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin: 24px 0 0;
+  margin: 28px 0 0;
   padding: 0;
-}
-#settings menu button[value='cancel'],
-#whole-book menu button[value='cancel'] {
-  border-color: transparent;
-  color: var(--ink-2);
-}
-#settings menu #set-save,
-#whole-book menu #whole-book-start {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-#settings menu #set-save:hover,
-#whole-book menu #whole-book-start:hover {
-  background: #155bc4;
 }

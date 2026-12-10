@@ -3,6 +3,7 @@
 
 import {
   ArrowDownUp,
+  BookOpen,
   Check,
   ChevronFirst,
   ChevronLast,
@@ -11,9 +12,12 @@ import {
   Cpu,
   createElement,
   FileUp,
+  FolderOpen,
+  KeyRound,
   Minus,
   MoveHorizontal,
   Settings,
+  TriangleAlert,
   Undo2,
   X,
   ZoomIn,
@@ -37,6 +41,10 @@ const ICONS = {
   engine: Cpu,
   check: Check,
   upload: FileUp,
+  'folder-open': FolderOpen,
+  alert: TriangleAlert,
+  key: KeyRound,
+  book: BookOpen,
 } satisfies Record<string, IconNode>;
 
 export type IconName = keyof typeof ICONS;

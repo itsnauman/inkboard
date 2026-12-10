@@ -212,7 +212,7 @@ export class BookAnalysis {
     this.onChange();
   }
 
-  /** The key or model changed: forget the block and anything that failed for want of a key. */
+  /** The key changed: forget the block and anything that failed for want of a key. */
   settingsChanged(): void {
     this.blocked = null;
     for (const [page, state] of this.states) {
@@ -259,14 +259,14 @@ export class BookAnalysis {
         await this.finish(page, prepared, emptyPage(page), 0);
         return;
       }
-      const { apiKey, model } = this.settings();
+      const { apiKey } = this.settings();
       if (!apiKey) {
         this.setState(page, { kind: 'no-key' });
         return;
       }
       keyUsed = apiKey;
       this.setState(page, { kind: 'reading' });
-      const result = await readPreparedPage(src, prepared, page, { apiKey, model, reasoningEffort: 'low' });
+      const result = await readPreparedPage(src, prepared, page, { apiKey, reasoningEffort: 'low' });
       if (this.stopped) return;
       await this.finish(page, prepared, result.perception, result.usage.cost);
     } catch (e) {
@@ -318,7 +318,7 @@ export class BookAnalysis {
     try {
       while (this.recheckWanted && !this.stopped && !this.blocked) {
         this.recheckWanted = false;
-        const { apiKey, model } = this.settings();
+        const { apiKey } = this.settings();
         if (!apiKey) return;
         const touched = new Set<number>();
         const result = await recheckDiagrams(this.orderedPerceptions(), this.rechecked, async (suspect) => {
@@ -328,7 +328,7 @@ export class BookAnalysis {
             record.prepared.diagrams.find((d) => d.id === suspect.diagramId)!,
             record.perception.diagrams.find((d) => d.id === suspect.diagramId)!,
             suspect.continuation,
-            { apiKey, model },
+            { apiKey },
           );
           // Recorded only once the call has succeeded: a failed call is retried on a later pass.
           touched.add(suspect.page);
@@ -345,10 +345,7 @@ export class BookAnalysis {
         // Then single moves that still do not replay: read each again from a magnified crop.
         const moves = await recheckMoves(this.orderedPerceptions(), this.rereadMoves, async (suspect) => {
           const record = this.records.get(suspect.page)!;
-          const again = await rereadMove(pdfjsSource(this.pdf, suspect.page), record.prepared, record.perception.items[suspect.index]!, suspect, {
-            apiKey,
-            model,
-          });
+          const again = await rereadMove(pdfjsSource(this.pdf, suspect.page), record.prepared, record.perception.items[suspect.index]!, suspect, { apiKey });
           // Recorded only once the call has succeeded (or found nothing to crop, which will not change).
           touched.add(suspect.page);
           record.rereadMoves = [...(record.rereadMoves ?? []), suspect.index];

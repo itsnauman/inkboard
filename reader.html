@@ -10,7 +10,7 @@
   <body>
     <header id="toolbar">
       <div class="tb-side tb-start">
-        <button id="home" class="tb-icon tb-logo" title="Library" aria-label="Inkboard library"><img src="/icons/icon-128.png" alt="" width="26" height="26" /></button>
+        <button id="home" class="tb-icon tb-logo" title="Library" aria-label="Inkboard library"><img src="/icons/icon-128.png" alt="" width="24" height="24" /></button>
         <button id="open-settings" class="tb-icon" data-icon="settings" title="Settings" aria-label="Settings"></button>
       </div>
       <span id="title"></span>
@@ -34,16 +34,46 @@
     </header>
 
     <main id="shelf" hidden>
-      <div id="drop">
-        <span class="drop-icon" data-icon="upload" data-icon-size="28"></span>
-        <h1>Open a chess book</h1>
-        <p id="notice" hidden></p>
-        <p class="drop-hint">Drop a PDF anywhere on this page, or <button id="pick" class="link">choose a file</button></p>
-        <button id="grant" class="button" hidden></button>
-        <input id="file" type="file" accept="application/pdf,.pdf" hidden />
-      </div>
-      <section id="recent" hidden>
-        <h2>Recent</h2>
+      <section id="drop" aria-labelledby="drop-title">
+        <div class="drop-copy">
+          <h1 id="drop-title">Open a chess book</h1>
+          <p class="lede">Click a move or diagram in any PDF and the position opens on a board beside the page.</p>
+          <div class="drop-actions">
+            <button id="pick" class="button primary" data-icon="folder-open" data-icon-size="18">Choose a PDF</button>
+            <span class="drop-hint">or drop one anywhere on this page</span>
+          </div>
+          <div id="notice" class="notice" role="alert" hidden>
+            <span data-icon="alert" data-icon-size="18"></span>
+            <div>
+              <p id="notice-text"></p>
+              <button id="grant" class="button" hidden></button>
+            </div>
+          </div>
+          <p id="key-nudge" class="key-nudge" hidden>
+            <span data-icon="key" data-icon-size="16"></span>
+            <span>Inkboard needs an OpenRouter key to read pages.</span>
+            <button id="add-key" class="link">Add a key</button>
+          </p>
+          <input id="file" type="file" accept="application/pdf,.pdf" hidden />
+        </div>
+        <figure class="demo" aria-hidden="true">
+          <div class="demo-page">
+            <p>
+              The Ruy Lopez begins <span class="demo-move">1.e4</span> <span class="demo-move">e5</span>
+              <span class="demo-move">2.Nf3</span> <span class="demo-move">Nc6</span>
+              <span class="demo-move demo-active">3.Bb5</span>, and the bishop at once bears down on the knight
+              that guards e5.
+            </p>
+            <p class="demo-fade">Black's most popular reply is <span class="demo-move">3...a6</span>, asking the bishop what it
+              intends.</p>
+          </div>
+          <div class="demo-board">
+            <div class="ib-frame"><div id="demo-board" class="ib-board"></div></div>
+          </div>
+        </figure>
+      </section>
+      <section id="recent" aria-labelledby="recent-title" hidden>
+        <h2 id="recent-title">Recent books</h2>
         <ul id="recent-list"></ul>
       </section>
     </main>
@@ -61,8 +91,8 @@
           time; pages already read are kept.
         </p>
         <menu>
-          <button value="cancel">Cancel</button>
-          <button id="whole-book-start" value="start">Start</button>
+          <button class="button quiet" value="cancel">Cancel</button>
+          <button id="whole-book-start" class="button primary" value="start">Start reading</button>
         </menu>
       </form>
     </dialog>
@@ -70,25 +100,22 @@
     <dialog id="settings">
       <form method="dialog">
         <h2>Settings</h2>
-        <label>
-          OpenRouter API key
+        <label class="field">
+          <span>OpenRouter API key</span>
           <input id="set-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-…" />
+          <small>Get one at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>. It is stored only in this browser.</small>
         </label>
-        <label>
-          Vision model
-          <input id="set-model" type="text" spellcheck="false" />
-        </label>
-        <label class="check">
-          <input id="set-auto" type="checkbox" />
-          Read pages automatically as I turn to them
+        <label class="switch">
+          <span>Read pages as I turn to them</span>
+          <input id="set-auto" type="checkbox" role="switch" />
         </label>
         <p class="hint">
-          To read a page, Inkboard sends an image of it to OpenRouter and the model's provider. Each page is sent once and
-          the result is kept on this computer. The key is stored only in this browser.
+          To read a page, Inkboard sends an image of it to OpenRouter, where Gemini 3.8 Flash reads it. Each page is sent
+          once, and the result stays on this computer.
         </p>
         <menu>
-          <button value="cancel">Cancel</button>
-          <button id="set-save" value="save">Save</button>
+          <button class="button quiet" value="cancel">Cancel</button>
+          <button id="set-save" class="button primary" value="save">Save</button>
         </menu>
       </form>
     </dialog>

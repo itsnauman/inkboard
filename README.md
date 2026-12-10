@@ -59,7 +59,7 @@ Merida pieces by Armando Hernandez Marroquin (GPL-2.0-or-later), taken from
 [Stockfish](https://stockfishchess.org) (GPL-3.0). [PDF.js](https://mozilla.github.io/pdf.js/) renders the pages and
 [Tesseract.js](https://github.com/naptha/tesseract.js) does the OCR (both Apache-2.0). Inkboard also uses
 [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause),
-[Lucide](https://lucide.dev) icons (ISC) and Open Sans (OFL-1.1).
+[Lucide](https://lucide.dev) icons (ISC), and the Instrument Sans and DM Mono fonts (OFL-1.1).
 
 The sample pages in `tests/fixtures/books` come from J. R. Capablanca's *Chess
 Fundamentals* (1921), which is in the public domain.

@@ -11,7 +11,8 @@ import { loadSettings, saveSettings, type Settings } from '../store/settings.ts'
 import { BookAnalysis, type MarkRef } from './analysis.ts';
 import { PageOverlays } from './overlay.ts';
 import { Reader } from './viewer.ts';
-import { fillIcons } from '../ui/icons.ts';
+import { fillIcons, icon } from '../ui/icons.ts';
+import { mountDemoBoard } from './demo.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -182,9 +183,13 @@ async function showShelf(notice?: string): Promise<void> {
   document.body.classList.remove('reading');
   container.hidden = true;
   shelf.hidden = false;
+  $('title').textContent = '';
   document.title = 'Inkboard';
   $('notice').hidden = !notice;
-  if (notice) $('notice').textContent = notice;
+  $('notice-text').textContent = notice ?? '';
+  $('grant').hidden = true;
+  $('key-nudge').hidden = settings.apiKey !== '';
+  mountDemoBoard($('demo-board'));
 
   const books = await listBooks();
   $('recent').hidden = books.length === 0;
@@ -194,9 +199,11 @@ async function showShelf(notice?: string): Promise<void> {
       const link = document.createElement('a');
       link.href = `?book=${b.hash}`;
       link.textContent = b.name;
+      link.title = b.name;
       const detail = document.createElement('span');
-      detail.textContent = `page ${b.lastPage} · ${(b.size / 1e6).toFixed(1)} MB`;
-      li.append(link, detail);
+      detail.className = 'recent-detail';
+      detail.textContent = `p. ${b.lastPage} · ${(b.size / 1e6).toFixed(1)} MB`;
+      li.append(icon('book', 18), link, detail, icon('chevron-right', 16));
       return li;
     }),
   );
@@ -233,7 +240,7 @@ async function explainFailure(from: string, reason: string): Promise<void> {
       grant.hidden = true;
       await addAndOpen(await res.arrayBuffer(), nameFromUrl(from), from);
     } catch (e) {
-      $('notice').textContent = `Still could not download it (${e instanceof Error ? e.message : e}). Drop the file here instead.`;
+      $('notice-text').textContent = `Still could not download it (${e instanceof Error ? e.message : e}). Drop the file here instead.`;
     }
   };
 }
@@ -257,20 +264,20 @@ const dialog = $<HTMLDialogElement>('settings');
 
 function openSettings(): void {
   $<HTMLInputElement>('set-key').value = settings.apiKey;
-  $<HTMLInputElement>('set-model').value = settings.model;
   $<HTMLInputElement>('set-auto').checked = settings.autoAnalyze;
   dialog.showModal();
 }
 
 $('open-settings').onclick = openSettings;
+$('add-key').onclick = openSettings;
 dialog.addEventListener('close', async () => {
   if (dialog.returnValue !== 'save') return;
   settings = {
     apiKey: $<HTMLInputElement>('set-key').value.trim(),
-    model: $<HTMLInputElement>('set-model').value.trim() || settings.model,
     autoAnalyze: $<HTMLInputElement>('set-auto').checked,
   };
   await saveSettings(settings);
+  $('key-nudge').hidden = settings.apiKey !== '';
   analysis?.settingsChanged();
   showStatus();
   if (analysis) readAround(reader.page);
