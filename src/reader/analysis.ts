@@ -2,7 +2,7 @@
 // the cache it fills, the game trees assembled from everything read so far,
 // and the highlights that follow from them.
 
-import { assemble, type Assembly, type Link } from '../assemble/assemble.ts';
+import { assemble, continuesEarlierPage, type Assembly, type Link } from '../assemble/assemble.ts';
 import { lineTo } from '../assemble/line.ts';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { OpenRouterError } from '../perceive/openrouter.ts';
@@ -14,9 +14,10 @@ import {
   readPreparedPage,
   rereadDiagram,
   rereadMove,
+  rereadPageItems,
   type PreparedPage,
 } from '../perceive/pipeline.ts';
-import { recheckDiagrams, recheckMoves } from '../perceive/recheck.ts';
+import { MOVE_REREADS_PER_PASS, recheckDiagrams, recheckMoves, recheckPages, repairLocally } from '../perceive/recheck.ts';
 import type { PagePerception, Token } from '../perceive/types.ts';
 import { getPages, putPage, type PageRecord } from '../store/books.ts';
 import type { Settings } from '../store/settings.ts';
@@ -82,6 +83,12 @@ export class BookAnalysis {
   private readonly rechecked = new Set<string>();
   /** Moves ("page:index") that have already been read again. */
   private readonly rereadMoves = new Set<string>();
+  /** Unplaced moves the local repair has already looked at, as "page:index". */
+  private readonly repairTried = new Set<string>();
+  /** The same for the cautious pass made before the closer looks; not kept between sessions. */
+  private readonly repairTriedEarly = new Set<string>();
+  /** Pages whose moves have been read a second time whole. */
+  private readonly rereadPages = new Set<number>();
   private rechecking = false;
   private recheckWanted = false;
 
@@ -106,6 +113,8 @@ export class BookAnalysis {
       this.states.set(record.page, { kind: 'done' });
       for (const id of record.rechecked ?? []) this.rechecked.add(`${record.page}:${id}`);
       for (const index of record.rereadMoves ?? []) this.rereadMoves.add(`${record.page}:${index}`);
+      for (const index of record.repairTried ?? []) this.repairTried.add(`${record.page}:${index}`);
+      if (record.pageReread) this.rereadPages.add(record.page);
     }
     this.reassemble();
     this.onChange();
@@ -237,6 +246,10 @@ export class BookAnalysis {
       void this.process(page).finally(() => {
         this.running--;
         this.pump();
+        // Second looks wait until no page is being read: a page still missing (one read backwards
+        // for context arrives after the page that needs it) leaves gaps that make sound readings
+        // look wrong and wrong readings look right.
+        if (this.running === 0 && this.queue.length === 0) void this.recheck();
       });
     }
   }
@@ -274,7 +287,8 @@ export class BookAnalysis {
       // A failure with a key that has since been replaced says nothing about the new one.
       if (e instanceof OpenRouterError && e.fatal && keyUsed === this.settings().apiKey) {
         // A bad key or an empty balance will fail every page the same way; stop asking.
-        this.blocked = e.status === 402 ? 'OpenRouter is out of credit' : 'OpenRouter rejected the API key';
+        this.blocked =
+          e.status === 402 ? 'OpenRouter is out of credit' : e.status === 403 ? 'Your OpenRouter key has reached its spending limit' : 'OpenRouter rejected the API key';
         for (const p of this.queue) this.states.set(p, { kind: 'idle' });
         this.queue = [];
         this.backlog = [];
@@ -292,7 +306,6 @@ export class BookAnalysis {
     this.reassemble();
     this.backfill(page);
     this.onChange();
-    void this.recheck();
   }
 
   /** Every page read so far, in order, marked where one does not follow on from the one before. */
@@ -318,6 +331,7 @@ export class BookAnalysis {
     try {
       while (this.recheckWanted && !this.stopped && !this.blocked) {
         this.recheckWanted = false;
+        const passStart = performance.now();
         const { apiKey } = this.settings();
         if (!apiKey) return;
         const touched = new Set<number>();
@@ -342,6 +356,12 @@ export class BookAnalysis {
           record.perception = { ...record.perception, diagrams: record.perception.diagrams.map((d) => (d.id === diagram.id ? diagram : d)) };
         }
 
+        // Moves that do not replay because one a little before them was misread legally, or a
+        // bracket was put a move early: corrected locally, with no model call, before any closer
+        // look, so the closer looks are not spent on moves that fail only because of them.
+        await this.repairLocallyAndKeep(touched, false);
+        if (this.stopped) return;
+
         // Then single moves that still do not replay: read each again from a magnified crop.
         const moves = await recheckMoves(this.orderedPerceptions(), this.rereadMoves, async (suspect) => {
           const record = this.records.get(suspect.page)!;
@@ -354,18 +374,85 @@ export class BookAnalysis {
           return { m: again.m, cost: again.usage.cost };
         });
         if (this.stopped) return;
-        for (const { page, index, m } of moves.improved) {
-          const record = this.records.get(page)!;
-          record.perception = { ...record.perception, items: record.perception.items.map((item, i) => (i === index ? { ...item, m } : item)) };
+        // New readings, and any local corrections made together with them.
+        for (const changed of moves.pages) {
+          const record = this.records.get(changed.page)!;
+          if (record.perception.items !== changed.items) {
+            record.perception = { ...record.perception, items: changed.items };
+            touched.add(changed.page);
+          }
         }
+        // Again once every suspect has had its closer look, for what the new readings uncovered.
+        if (moves.reread < MOVE_REREADS_PER_PASS) {
+          await this.repairLocallyAndKeep(touched, true);
+          if (this.stopped) return;
+
+          // Last, a page still replaying badly after all that was most likely read badly as a whole:
+          // read it once more, and if the new reading is kept, give it its own second looks.
+          const whole = await recheckPages(this.orderedPerceptions(), this.rereadPages, async (page) => {
+            const record = this.records.get(page)!;
+            const again = await rereadPageItems(pdfjsSource(this.pdf, page), record.prepared, { apiKey, reasoningEffort: 'low' });
+            touched.add(page);
+            record.pageReread = true;
+            record.cost += again.usage.cost;
+            return { items: again.items, cost: again.usage.cost };
+          });
+          if (this.stopped) return;
+          if (whole.reread) console.debug(`Inkboard: pages read again whole ${whole.reread}, kept ${whole.improved.join(',') || 'none'}`);
+          for (const page of whole.improved) {
+            const record = this.records.get(page)!;
+            record.perception = { ...record.perception, items: whole.pages.find((p) => p.page === page)!.items };
+            // The items are new, so what was tried on the old ones says nothing about them.
+            record.rereadMoves = [];
+            record.repairTried = [];
+            for (const set of [this.rereadMoves, this.repairTried, this.repairTriedEarly]) {
+              for (const key of [...set]) if (key.startsWith(`${page}:`)) set.delete(key);
+            }
+            this.recheckWanted = true;
+          }
+        }
+
+        // A pass that used its whole allowance may have left suspects untried: go round again.
+        // Each move is read again at most once, so this ends.
+        if (moves.reread >= MOVE_REREADS_PER_PASS) this.recheckWanted = true;
+        console.debug(`Inkboard: second looks ${moves.reread} re-read, ${moves.improved.length} improved, ${Math.round((performance.now() - passStart) / 1000)}s`);
         for (const page of touched) await putPage(this.records.get(page)!);
         if (touched.size) {
           this.reassemble();
           this.onChange();
         }
       }
+    } catch (e) {
+      // A second look that fails leaves the readings as they were; say why, rather than nothing.
+      console.warn('Inkboard: second look at the readings failed', e);
     } finally {
       this.rechecking = false;
+    }
+  }
+
+  /**
+   * Run the local repair over every page read, and keep what it changed and looked at. The cautious
+   * pass before the closer looks keeps its own record in memory, so the thorough pass after them
+   * still looks at every suspect.
+   */
+  private async repairLocallyAndKeep(touched: Set<number>, thorough: boolean): Promise<void> {
+    const tried = thorough ? this.repairTried : this.repairTriedEarly;
+    const before = new Set(this.repairTried);
+    const local = await repairLocally(this.orderedPerceptions(), tried, () => new Promise((r) => setTimeout(r, 0)), thorough);
+    if (this.stopped) return;
+    for (const key of this.repairTried) {
+      if (before.has(key)) continue;
+      const [page, index] = key.split(':').map(Number) as [number, number];
+      const record = this.records.get(page)!;
+      record.repairTried = [...(record.repairTried ?? []), index];
+      touched.add(page);
+    }
+    for (const repaired of local.pages) {
+      const record = this.records.get(repaired.page)!;
+      if (record.perception.items !== repaired.items) {
+        record.perception = { ...record.perception, items: repaired.items };
+        touched.add(repaired.page);
+      }
     }
   }
 
@@ -386,7 +473,7 @@ export class BookAnalysis {
    */
   private backfill(page: number): void {
     const depth = this.backfillDepth.get(page) ?? 0;
-    const orphaned = (this.linksByPage.get(page) ?? []).some((l) => l.status === 'unresolved' && l.reason === 'no position to start from');
+    const orphaned = continuesEarlierPage(this.linksByPage.get(page) ?? []);
     // While the whole book is being read, the earlier pages are coming anyway.
     if (!orphaned || depth >= MAX_BACKFILL || page <= 1 || this.records.has(page - 1) || this.crawling) return;
     if (!this.settings().autoAnalyze) return;
@@ -456,10 +543,16 @@ export class BookAnalysis {
       case 'error':
         return { text: 'Could not read this page. Retry', tone: 'error', title: state.message, clickable: true };
       case 'done': {
+        // Read: a check mark and nothing more. Moves that could not be placed are already
+        // underlined on the page; the tooltip says so.
         const links = this.linksByPage.get(page) ?? [];
         const unresolved = links.filter((l) => l.status === 'unresolved').length;
-        if (unresolved) return { text: `${unresolved} not placed`, tone: 'warn', title: 'Moves that could not be replayed legally are underlined in grey.' };
-        return links.length ? { text: 'Page read', tone: 'ok', iconOnly: true, title: 'Every move on this page was replayed legally.' } : null;
+        const title = !links.length
+          ? 'Page read: no moves on it.'
+          : unresolved
+            ? `Page read. ${unresolved} ${unresolved === 1 ? 'move' : 'moves'} could not be replayed legally and ${unresolved === 1 ? 'is' : 'are'} underlined in grey.`
+            : 'Page read. Every move on it was replayed legally.';
+        return { text: unresolved ? `Page read, ${unresolved} not placed` : 'Page read', tone: 'ok', iconOnly: true, title };
       }
       case 'idle':
         return this.settings().autoAnalyze ? null : { text: 'Read this page', tone: 'ok', clickable: true };

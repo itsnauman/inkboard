@@ -37,6 +37,11 @@ export interface PerceivedItem {
   k: ItemKind;
   /** Parenthesis/bracket nesting depth; 0 is outside all brackets. */
   d: number;
+  /**
+   * Set when `m` was changed by the local repair (see perceive/recheck.ts) without a new look at
+   * the print: the move is placed, but shown as a correction.
+   */
+  guess?: true;
 }
 
 export interface PerceivedDiagram {
@@ -48,6 +53,12 @@ export interface PerceivedDiagram {
   /** Which side's home rank is at the bottom of the printed diagram. */
   bottom: 'white' | 'black';
   to_move: Side | null;
+  /**
+   * The reading still disagreed with the pixels, or made an impossible position, after its
+   * retries: a few squares are likely wrong, so it may be matched to the position the text
+   * has reached even when it is a few squares off.
+   */
+  doubtful?: true;
 }
 
 export interface PagePerception {

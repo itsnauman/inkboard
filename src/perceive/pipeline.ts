@@ -153,6 +153,7 @@ export async function readPreparedPage(src: PageSource, prepared: PreparedPage, 
     rows: read[i]!.reading.rows,
     bottom: read[i]!.reading.bottom,
     to_move: read[i]!.reading.to_move ?? captionSide.get(d.id) ?? null,
+    ...(read[i]!.mismatches || read[i]!.problems.length ? { doubtful: true as const } : {}),
   }));
 
   return {
@@ -168,6 +169,17 @@ export async function readPreparedPage(src: PageSource, prepared: PreparedPage, 
       problems: read[i]!.problems,
     })),
   };
+}
+
+/**
+ * Read a page's moves again, with a fresh page call and the diagrams left as they are: for a page
+ * whose first reading went wrong in many places at once. Diagram items are kept to the ones found
+ * locally, as in `readPreparedPage`.
+ */
+export async function rereadPageItems(src: PageSource, prepared: PreparedPage, opts: CallOptions): Promise<{ items: PerceivedItem[]; usage: Usage }> {
+  const page = await readPage(prepared.tokens, await src.jpeg(prepared.imageSize), opts);
+  const known = new Set(prepared.diagrams.map((d) => d.id));
+  return { items: page.value.items.filter((i) => i.k !== 'diagram' || known.has(i.m)), usage: page.usage };
 }
 
 /**

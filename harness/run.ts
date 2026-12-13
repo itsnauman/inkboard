@@ -21,7 +21,7 @@ import {
   type PreparedPage,
 } from '../src/perceive/pipeline.ts';
 import { MOVE_PROMPT_VERSION } from '../src/perceive/prompt.ts';
-import { placedMoves, recheckDiagrams, recheckMoves } from '../src/perceive/recheck.ts';
+import { MOVE_REREADS_PER_PASS, placedMoves, recheckDiagrams, recheckMoves, repairLocally, type MoveRecheckResult } from '../src/perceive/recheck.ts';
 import type { PagePerception, Token } from '../src/perceive/types.ts';
 import { BOOKS, popplerSource, stopOcr } from './pdf.ts';
 import { reportHtml, type ReportPage } from './report.ts';
@@ -78,7 +78,15 @@ async function perceive(runName: string, model: string, job: PageJob, prepared: 
   const dir = `${OUT}/readings/${runName}`;
   mkdirSync(dir, { recursive: true });
   const file = `${dir}/${job.book}-${job.page}.${PIPELINE_VERSION}.json`;
-  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
+  if (existsSync(file)) {
+    const cached: PageResult = JSON.parse(readFileSync(file, 'utf8'));
+    // Readings saved before diagrams carried their doubt: derive it from the saved checks.
+    for (const d of cached.perception.diagrams) {
+      const check = cached.checks.find((c) => c.id === d.id);
+      if (check && (check.mismatches || check.problems.length)) d.doubtful = true;
+    }
+    return cached;
+  }
   try {
     const result = await readPreparedPage(popplerSource(job.book, job.page, OUT), prepared, job.page, {
       apiKey: process.env.OPEN_ROUTER_KEY!,
@@ -185,6 +193,7 @@ async function main(): Promise<void> {
     mkdirSync(perceptionDir, { recursive: true });
     const recheck = { reread: 0, improved: 0, cost: 0, movesGained: 0 };
     const moveCheck = { reread: 0, improved: 0, cost: 0, movesGained: 0 };
+    const localCheck = { repairs: 0, movesGained: 0 };
 
     for (const book of [...new Set(jobs.map((j) => j.book))]) {
       const firstReading: PagePerception[] = [];
@@ -220,29 +229,49 @@ async function main(): Promise<void> {
       recheck.cost += checked.cost;
       recheck.movesGained += placedMoves(checked.assembly) - before;
 
-      // Closer look at single moves that still could not be replayed.
-      const moved = await recheckMoves(checked.pages, new Set(), async (suspect) => {
-        const file = `${OUT}/readings/${runName}/${book}-${suspect.page}.move${suspect.index}.${PIPELINE_VERSION}.${MOVE_PROMPT_VERSION}.json`;
-        if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
-        const item = checked.pages.find((p) => p.page === suspect.page)!.items[suspect.index]!;
-        const again = await rereadMove(popplerSource(book, suspect.page, OUT), prepared[jobIndex.get(suspect.page)!]!, item, suspect, {
-          apiKey: process.env.OPEN_ROUTER_KEY!,
-          model,
-        });
-        const result = again ? { m: again.m, cost: again.usage.cost } : null;
-        writeFileSync(file, JSON.stringify(result));
-        if (again) {
-          const choices = suspect.candidates ? ` (choices: ${suspect.candidates.join(', ')})` : '';
-          console.log(`  ${book} p.${suspect.page}: ${suspect.label} re-read as "${again.m}"${choices}`);
-        }
-        return result;
-      });
-      moveCheck.reread += moved.reread;
-      moveCheck.improved += moved.improved.length;
-      moveCheck.cost += moved.cost;
-      moveCheck.movesGained += placedMoves(moved.assembly) - placedMoves(checked.assembly);
+      // Misreadings that show only a move or two later, corrected without the model before any
+      // closer look, so that the closer looks are not spent on moves that fail only because of them.
+      const localTried = new Set<string>();
+      const early = await repairLocally(checked.pages, new Set(), undefined, false);
+      for (const r of early.repairs) console.log(`  ${book} p.${r.page}: item ${r.index} repaired locally: ${r.was} -> ${r.now}`);
+      localCheck.repairs += early.repairs.length;
+      localCheck.movesGained += placedMoves(early.assembly) - placedMoves(checked.assembly);
 
-      for (const perception of moved.pages) {
+      // Closer look at single moves that still could not be replayed, in passes as the extension makes them.
+      const rereadTried = new Set<string>();
+      let moved: MoveRecheckResult = { pages: early.pages, assembly: early.assembly, reread: 0, improved: [], cost: 0 };
+      for (let pass = 0; pass === 0 || moved.reread >= MOVE_REREADS_PER_PASS; pass++) {
+        const before = moved;
+        moved = await recheckMoves(before.pages, rereadTried, async (suspect) => {
+          const file = `${OUT}/readings/${runName}/${book}-${suspect.page}.move${suspect.index}.${PIPELINE_VERSION}.${MOVE_PROMPT_VERSION}.json`;
+          if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
+          const item = before.pages.find((p) => p.page === suspect.page)!.items[suspect.index]!;
+          const again = await rereadMove(popplerSource(book, suspect.page, OUT), prepared[jobIndex.get(suspect.page)!]!, item, suspect, {
+            apiKey: process.env.OPEN_ROUTER_KEY!,
+            model,
+          });
+          const result = again ? { m: again.m, cost: again.usage.cost } : null;
+          writeFileSync(file, JSON.stringify(result));
+          if (again) {
+            const choices = suspect.candidates ? ` (choices: ${suspect.candidates.join(', ')})` : '';
+            console.log(`  ${book} p.${suspect.page}: ${suspect.label} re-read as "${again.m}"${choices}`);
+          }
+          return result;
+        });
+        moveCheck.reread += moved.reread;
+        moveCheck.improved += moved.improved.length;
+        moveCheck.cost += moved.cost;
+      }
+      moveCheck.movesGained += placedMoves(moved.assembly) - placedMoves(early.assembly);
+
+      // Misreadings that only show a move or two later, corrected without the model.
+      const local = await repairLocally(moved.pages, localTried);
+      for (const r of local.repairs) console.log(`  ${book} p.${r.page}: item ${r.index} repaired locally: ${r.was} -> ${r.now}`);
+      localCheck.repairs += local.repairs.length;
+      localCheck.movesGained += placedMoves(local.assembly) - placedMoves(moved.assembly);
+
+
+      for (const perception of local.pages) {
         const i = jobIndex.get(perception.page)!;
         writeFileSync(`${perceptionDir}/${book}-${perception.page}.json`, JSON.stringify(perception));
         scored.push({ perception, tokens: prepared[i]!.tokens });
@@ -255,7 +284,7 @@ async function main(): Promise<void> {
           perception,
         });
       }
-      assemblies.set(book, moved.assembly);
+      assemblies.set(book, local.assembly);
     }
 
     const read = results.length || 1;
@@ -289,6 +318,7 @@ async function main(): Promise<void> {
       `diagrams re-read against the moves that follow them: ${recheck.reread}, of which ${recheck.improved} improved ` +
         `(${recheck.movesGained} more moves placed, $${recheck.cost.toFixed(4)} extra)`,
     );
+    lines.push(`moves corrected locally (a misread a little earlier, or a bracket a move early): ${localCheck.repairs} (${localCheck.movesGained} more moves placed)`);
     lines.push(
       `single moves re-read from a magnified crop: ${moveCheck.reread}, of which ${moveCheck.improved} improved ` +
         `(${moveCheck.movesGained} more moves placed, $${moveCheck.cost.toFixed(4)} extra)`,

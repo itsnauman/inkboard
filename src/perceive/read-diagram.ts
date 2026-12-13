@@ -36,6 +36,19 @@ export function positionProblems(reading: DiagramReading): string[] {
   if (count('P') > 8) problems.push('more than 8 white pawns');
   if (count('p') > 8) problems.push('more than 8 black pawns');
   if (/[Pp]/.test(squares.slice(0, 8) + squares.slice(56))) problems.push('pawn on the first or last rank');
+  // Three knights or rooks of one side take a promotion to one, which real games almost never have;
+  // pieces shuffled along a row ("p n p p n p" read as "p n p n p n") are a likelier cause.
+  for (const [piece, name] of [['N', 'white knights'], ['n', 'black knights'], ['R', 'white rooks'], ['r', 'black rooks']] as const) {
+    if (count(piece) > 2) problems.push(`${count(piece)} ${name}`);
+  }
+  // Two bishops of one side on squares of one colour take a promotion to a bishop, which real
+  // games almost never have; a misread piece is far likelier.
+  for (const bishop of ['B', 'b']) {
+    const colours = [...squares].flatMap((c, i) => (c === bishop ? [((i % 8) + Math.floor(i / 8)) % 2] : []));
+    if (colours.filter((c) => c === 0).length > 1 || colours.filter((c) => c === 1).length > 1) {
+      problems.push(`two ${bishop === 'B' ? 'white' : 'black'} bishops on squares of the same colour`);
+    }
+  }
   return problems;
 }
 

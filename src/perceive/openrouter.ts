@@ -74,6 +74,12 @@ interface JsonCall<T> {
   schemaName: string;
   schema: object;
   parse: (raw: unknown) => T;
+  /**
+   * Whether a parsed answer looks sound. An answer that fails is asked for again, up to two more
+   * times; if every attempt fails, the last answer is returned anyway, since a flawed reading
+   * still beats none.
+   */
+  sound?: (value: T) => boolean;
 }
 
 async function callJson<T>(call: JsonCall<T>, opts: CallOptions): Promise<CallResult<T>> {
@@ -135,6 +141,7 @@ async function callJson<T>(call: JsonCall<T>, opts: CallOptions): Promise<CallRe
         const cutOff = json.choices[0].finish_reason === 'length';
         throw new OpenRouterError(cutOff ? 'model output was cut off before the JSON finished' : 'model did not return valid JSON', 200, false);
       }
+      if (call.sound && !call.sound(value) && attempt < 2) continue;
       return { value, usage, ms: Date.now() - started };
     }
 
@@ -150,16 +157,44 @@ async function callJson<T>(call: JsonCall<T>, opts: CallOptions): Promise<CallRe
     const transient =
       emptyAnswer || status === 429 || status === 502 || status === 503 || status === 408 ||
       (status === 402 && error?.metadata?.limit_source === 'openrouter_in_flight_budget');
-    if (!transient || attempt >= 3) throw new OpenRouterError(message, status, status === 401 || status === 402);
+    // A bad key, no credit, or a key past its own spending limit fails every call the same way.
+    const keyLimit = status === 403 && error?.metadata?.limit_source === 'openrouter_key_limit';
+    if (!transient || attempt >= 3) throw new OpenRouterError(message, status, status === 401 || status === 402 || keyLimit);
     const retryAfter = Number(res.headers.get('retry-after'));
     await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 2000 * 2 ** attempt);
   }
 }
 
+/**
+ * Whether a page reading has fallen into a loop. Now and then the model starts writing the same
+ * move over and over (seen as "31.Qd7 switch" five times where the book printed "31.Qd7+") and
+ * then stops, losing every move after it. A book never prints the same move twice with the same
+ * words, so the same move on the same tokens twice gives it away. (Two different moves on one
+ * token do happen, where the text layer ran two words together.)
+ */
+export function repeatsItself(page: PageItems): boolean {
+  const seen = new Set<string>();
+  for (const item of page.items) {
+    if (!item.t.length) continue;
+    const key = `${item.t.join(',')}|${item.m}`;
+    if (seen.has(key)) return true;
+    seen.add(key);
+  }
+  return false;
+}
+
 /** Read the moves and structure of one page. `tokens` already contain a marker for each diagram. */
 export function readPage(tokens: Token[], imageDataUrl: string, opts: CallOptions): Promise<CallResult<PageItems>> {
   return callJson(
-    { system: PAGE_PROMPT, text: pageUserText(tokens), imageDataUrl, schemaName: 'page_reading', schema: PAGE_SCHEMA, parse: normalizePage },
+    {
+      system: PAGE_PROMPT,
+      text: pageUserText(tokens),
+      imageDataUrl,
+      schemaName: 'page_reading',
+      schema: PAGE_SCHEMA,
+      parse: normalizePage,
+      sound: (page) => !repeatsItself(page),
+    },
     opts,
   );
 }

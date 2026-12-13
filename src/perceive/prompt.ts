@@ -3,8 +3,8 @@
 
 import type { PerceivedItem, Side, Token } from './types.ts';
 
-export const PAGE_PROMPT_VERSION = 'p4';
-export const MOVE_PROMPT_VERSION = 'm1';
+export const PAGE_PROMPT_VERSION = 'p6';
+export const MOVE_PROMPT_VERSION = 'm2';
 export const DIAGRAM_PROMPT_VERSION = 'd6';
 
 /** Text of the token that stands in for a diagram, e.g. "[DIAGRAM D1]". */
@@ -22,21 +22,21 @@ List, in reading order (finish one column before starting the next), every chess
 - t: ids of the tokens that print this move, including its move number and dots, so "13...Qf7" may be several tokens. For an unnumbered move, just the move's own token(s).
 - m: the move in English algebraic notation.
   - Pieces K Q R B N; no letter for pawns. Convert figurine symbols, other languages' piece letters, and descriptive notation. Look closely at small figurines: knight and bishop symbols are easily confused.
-  - Captures with "x" (exd5, Nxe4). Castling "O-O" and "O-O-O". Promotion "e8=Q". Keep "+" and "#". Drop "!" and "?".
+  - Captures with "x" (exd5, Nxe4). Castling "O-O" and "O-O-O". Promotion "e8=Q". Leave out check and mate signs ("+", "#") and "!" and "?".
   - Keep disambiguation as printed (Rfe1, Nbd7).
   - A manoeuvre printed as a route stays a route: "Ra1-b1-b7", "Bf1-c4", "c4-c5".
 - p: only when the book prints the move in descriptive notation ("P-K4", "Kt-KB3", "BxB", "QxKtP", "KR-Q1", "Castles"): the move exactly as printed, with "-" for "to", "x" for "takes", "Kt" for the knight, and any "ch", "!" or "?" left out. Keep every qualifier the book prints ("KR", "QB", "KtP"), and do not resolve ambiguities: "B-B4" stays "B-B4". Otherwise "".
 - n: the move number printed with this move, else 0. "14 Bxe4" -> 14. In "14 Bxe4 fxe4", fxe4 has n 0.
 - s: "w" or "b" when the print makes the side explicit, else "-". A number followed by one dot or no dot is White ("14.Bxe4", "14 Bxe4"). A number followed by "..." is Black ("13...Qf7", or tabular "13 ... Rf7"). A move written with leading dots and no number ("...e5") is Black.
 - k: what kind of mention it is.
-  - "main": a move actually played in the game or primary line being presented. Usually bold, or set apart on its own line.
+  - "main": a move of the game or primary line the book is presenting: its score, usually bold or set apart on a line of its own. Where the book sets the game's moves in bold, a move in ordinary-weight text is never "main", even when it is the recommended move, a whole bulleted line, or a line the text discusses at length ("After 18.d5 Black has two ways...", "18...c4!? is an interesting idea"). Moves of a different game cited in the text ("another game went 11...Na5 12.Bd3 f5") are "var" too, though they were really played.
   - "var": a move in an analysis line or note that forms a concrete sequence which could be played out on a board.
   - "plan": a move mentioned as an idea, threat, intention or manoeuvre rather than as the next move of a concrete sequence. Typical cues: "threatening", "intending", "with the idea of", "followed by", "a later", "preparing", "the ... manoeuvre", or several moves by the same side in a row. Examples: "a target on a7 (which can be gobbled up by Ra1-b1-b7)", "after Bc3 followed by Qd4", "preparing c4-c5", "threatening 16 Bc4".
 - d: bracket depth. 0 outside brackets; 1 inside one pair of ( ) or [ ]; 2 inside a bracket within a bracket.
 
 Markers use the same fields:
 - Diagram: one item for every "[DIAGRAM Dn]" token. k "diagram", m = the id ("D1"), t = [that token's id], n 0, d 0. s = "w" or "b" if a caption or a marker beside the diagram says who is to move ("White to move", a "W" or "B" next to the board), else "-". Put it where the diagram sits in reading order.
-- Game start: k "game", m "", t = tokens of the heading, n 0, s "-", d 0. Use it when a new game, or a line starting at move 1 from the initial position, begins: a heading naming the players, or simply moves starting "1.e4" with no diagram to start from. A caption naming players under a diagram is not a game start.
+- Game start: k "game", m "", t = tokens of the heading, n 0, s "-", d 0. Use it when a new game, or a line starting at move 1 from the initial position, begins: a heading naming the players, or simply moves starting "1.e4" with no diagram to start from. A caption naming players under a diagram is not a game start, and neither is a running head that repeats the game's name at the top of every page.
 
 Do not list: bare square names ("the pawn on e6"), results ("1-0"), evaluations, page numbers. Do not invent moves. If a move cannot be read even from the image, leave it out.
 
@@ -58,7 +58,7 @@ How to read it:
 
 export const MOVE_PROMPT = `You are shown a magnified strip from a page of a chess book. Somewhere in it is one chess move that an earlier, wider reading got wrong. Read that move again from the image and report it as JSON.
 
-- m: the move in English algebraic notation. Pieces K Q R B N, no letter for pawns, captures with "x", castling "O-O" or "O-O-O", promotion "e8=Q", keep "+" and "#", drop "!" and "?". Convert figurine symbols to letters.
+- m: the move in English algebraic notation. Pieces K Q R B N, no letter for pawns, captures with "x", castling "O-O" or "O-O-O", promotion "e8=Q", no check or mate signs ("+", "#"), no "!" or "?". Convert figurine symbols to letters.
 
 Look closely at the piece symbol: a king has a cross on top, a queen a crown of points, a rook battlements, a bishop a mitre with a slit, a knight a horse's head. Read the file letter and rank digit with the same care ("b" and "h", "c" and "e", "1" and "l" are easily confused).
 If the move cannot be made out, return an empty string.`;
@@ -159,7 +159,11 @@ export function normalizePage(raw: any): PageItems {
 
 export function normalizeDiagram(raw: any): DiagramReading {
   return {
-    rows: list(raw?.rows).map(String),
+    // Anything that is not a piece letter, a digit or "." is a slip for an empty square (seen: an
+    // "h" in place of "."); left in, it would make the whole diagram unusable.
+    // Spacing between squares is dropped (". . k . ."); anything else that is not a piece letter,
+    // a digit or "." is then a slip for an empty square.
+    rows: list(raw?.rows).map((row) => String(row).replace(/\s+/g, '').replace(/[^pnbrqkPNBRQK1-8.]/g, '.')),
     bottom: raw?.bottom === 'black' ? 'black' : 'white',
     to_move: side(raw?.to_move),
   };

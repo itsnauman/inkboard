@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { findDiagrams, occupancy, type GrayImage } from '../src/perceive/diagrams.ts';
 import { findGutter, orderTokens, pageRenderSize, withDiagramMarkers } from '../src/perceive/layout.ts';
-import { formatTokens, normalizePage } from '../src/perceive/prompt.ts';
+import { formatTokens, normalizeDiagram, normalizePage } from '../src/perceive/prompt.ts';
 import { applyColours, occupancyMismatches, positionProblems } from '../src/perceive/read-diagram.ts';
 import { assemble } from '../src/assemble/assemble.ts';
-import { readMove } from '../src/perceive/openrouter.ts';
+import { OpenRouterError, readMove, repeatsItself } from '../src/perceive/openrouter.ts';
 import { pageMayHaveChess } from '../src/perceive/pipeline.ts';
 import { placedMoves, recheckDiagrams, recheckMoves, suspectDiagrams, suspectMoves } from '../src/perceive/recheck.ts';
 import type { PagePerception, PerceivedItem, Token } from '../src/perceive/types.ts';
@@ -171,6 +171,29 @@ describe('checking a diagram reading', () => {
     const noKing = [...rows.slice(0, 7), 'R......R'];
     expect(positionProblems({ rows: noKing, bottom: 'white', to_move: null })).toEqual(['0 white kings']);
     expect(positionProblems({ rows: rows.slice(1), bottom: 'white', to_move: null })).toEqual(['board is not 8 rows of 8 squares']);
+  });
+
+  it('flags two bishops of one side on squares of the same colour', () => {
+    // Read from a diagram with "f7 pawn, g7 bishop, h7 pawn" as "f7 bishop, g7 pawn, h7 bishop".
+    const misread = ['r...k..r', 'ppppbpb.', '........', '........', '........', '........', 'PPPPPPPP', 'R...K..R'];
+    expect(positionProblems({ rows: misread, bottom: 'white', to_move: null })).toEqual(['two black bishops on squares of the same colour']);
+    const pair = ['r...k..r', 'pppppbbp', '........', '........', '........', '........', 'PPPPPPPP', 'R...K..R'];
+    expect(positionProblems({ rows: pair, bottom: 'white', to_move: null })).toEqual([]);
+  });
+
+  it('flags three knights of one side', () => {
+    const shuffled = ['..rr..k.', 'pb.q.pbp', '.pnpnpnB', '........', '..P.P...', '..N..P..', 'PPNQB.PP', '...R.RK.'];
+    expect(positionProblems({ rows: shuffled, bottom: 'white', to_move: null })).toEqual(['3 black knights']);
+  });
+
+  it('reads a stray character in a row as an empty square', () => {
+    const rows = ['....rr..', '.p.q..k.', '..pp..pp', 'b.nPp.pP', 'p.P.P...', '..N..NP.', 'PP..QPKh', '..RR....'];
+    expect(normalizeDiagram({ rows, bottom: 'white', to_move: null }).rows[6]).toBe('PP..QPK.');
+  });
+
+  it('drops spacing between squares', () => {
+    const spaced = ['. . . . . k . .', '. . . . . . p .', '. . . . K . P .', '. . . . . P . .', '8', '8', '8', '8'];
+    expect(normalizeDiagram({ rows: spaced, bottom: 'white', to_move: null }).rows.slice(0, 2)).toEqual(['.....k..', '......p.']);
   });
 
   it('counts squares where the reading and the pixels disagree', () => {
@@ -357,6 +380,26 @@ describe('billing of model calls', () => {
   });
 });
 
+describe('a key past its spending limit', () => {
+  it('is a final failure, not one to retry or to try again on the next page', async () => {
+    const realFetch = globalThis.fetch;
+    let n = 0;
+    globalThis.fetch = (async () => {
+      n++;
+      const error = { message: 'Key limit exceeded (monthly limit).', code: 403, metadata: { limit_source: 'openrouter_key_limit' } };
+      return new Response(JSON.stringify({ error }), { status: 403 });
+    }) as typeof fetch;
+    try {
+      const failure = await readMove('data:image/jpeg;base64,', { was: 'x', label: '1.x' }, { apiKey: 'k' }).catch((e) => e);
+      expect(failure).toBeInstanceOf(OpenRouterError);
+      expect(failure.fatal).toBe(true);
+      expect(n).toBe(1);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});
+
 describe('model output', () => {
   it('maps the wire placeholders to null and survives missing fields', () => {
     const page = normalizePage({ page_kind: 'chess', items: [{ t: [3, 4], n: 0, s: '-', m: 'Nf3', k: 'var', d: 0 }, { m: 'e4' }] });
@@ -374,5 +417,15 @@ describe('book store helpers', () => {
     expect(nameFromUrl('https://example.org/books/My%20Chess%20Book.pdf?x=1')).toBe('My Chess Book');
     expect(nameFromUrl('not a url')).toBe('Untitled');
     expect(await sha256(bytes('abc'))).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  });
+});
+
+describe('repeatsItself', () => {
+  const item = (t: number[], m: string) => ({ t, n: null, s: null, m, k: 'main' as const, d: 0 });
+  it('catches a reading that writes the same move on the same words again', () => {
+    expect(repeatsItself({ page_kind: 'chess', items: [item([1], 'Bh3'), item([2], 'Qd7 switch'), item([2], 'Qd7 switch')] })).toBe(true);
+  });
+  it('accepts two different moves read from one run-together token', () => {
+    expect(repeatsItself({ page_kind: 'chess', items: [item([4], 'c6'), item([4], 'bxc6'), item([], 'D1'), item([], 'D2')] })).toBe(false);
   });
 });

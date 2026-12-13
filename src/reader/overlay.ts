@@ -124,7 +124,18 @@ export class PageOverlays {
   private chipElement(chip: Chip, pageNumber: number): HTMLElement {
     const el = document.createElement(chip.clickable ? 'button' : 'div');
     el.className = `ink-chip ink-chip-${chip.tone}`;
-    if (chip.iconOnly) {
+    if (chip.tone === 'busy') {
+      // A small wave while the page is being read; the words are for screen readers.
+      const wave = document.createElement('span');
+      wave.className = 'ink-wave';
+      wave.setAttribute('aria-hidden', 'true');
+      wave.append(...Array.from({ length: 3 }, () => document.createElement('i')));
+      const label = document.createElement('span');
+      label.className = 'visually-hidden';
+      label.textContent = chip.text;
+      el.append(wave, label);
+      el.title = chip.title ?? chip.text.replace(/…$/, '');
+    } else if (chip.iconOnly) {
       const label = document.createElement('span');
       label.className = 'visually-hidden';
       label.textContent = chip.text;

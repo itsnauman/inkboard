@@ -294,6 +294,51 @@ body:not(.reading) #read-all {
   padding: 0;
   justify-content: center;
 }
+.ink-chip-busy {
+  padding: 0 9px;
+}
+/* Three dots rising and falling one after another while the page is read. */
+.ink-wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 12px;
+}
+.ink-wave i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: ink-wave 1s var(--ease) infinite;
+}
+.ink-wave i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.ink-wave i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes ink-wave {
+  0%,
+  60%,
+  100% {
+    transform: translateY(2px);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-wave i {
+    animation: ink-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes ink-pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
 button.ink-chip {
   cursor: pointer;
 }

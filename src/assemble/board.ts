@@ -120,7 +120,7 @@ export function cleanSan(raw: string): string {
   return s;
 }
 
-/** What a SAN says, reduced to the parts that must agree: piece, destination, promotion. */
+/** What a SAN says, reduced to the parts that must agree: piece, capture, destination, promotion. */
 function sanKey(san: string): string | null {
   const s = san.replace(/[+#!?]/g, '');
   if (s.startsWith('O-O-O')) return 'O-O-O';
@@ -130,7 +130,10 @@ function sanKey(san: string): string | null {
   const piece = /^[KQRBN]/.test(s) ? s[0]! : 'P';
   const promo = s.match(/=?([QRBN])$/);
   const promoPart = piece === 'P' && promo ? promo[1] : '';
-  return `${piece}${squares[squares.length - 1]}${promoPart}`;
+  // Whether it captures counts too: the rules library reads "Nd6" as "Nxd6" when a piece stands on
+  // d6, but a book that prints "Nd6" means a quiet move, and a capture there says the position is wrong.
+  const capture = s.includes('x') ? 'x' : '';
+  return `${piece}${capture}${squares[squares.length - 1]}${promoPart}`;
 }
 
 export interface Played {

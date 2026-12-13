@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { assemble, summarize, type Assembly, type Link } from '../src/assemble/assemble.ts';
+import { assemble, continuesEarlierPage, summarize, type Assembly, type Link } from '../src/assemble/assemble.ts';
 import { cleanSan, compressPlacement, expandPlacement, placementOf, tryMove } from '../src/assemble/board.ts';
 import { descriptiveMatches, parseDescriptive } from '../src/assemble/descriptive.ts';
+import { recheckMoves, recheckPages, repairLocally, suspectMoves, suspectPages } from '../src/perceive/recheck.ts';
 import type { PagePerception, PerceivedDiagram, PerceivedItem } from '../src/perceive/types.ts';
 
 // Compact notation for a page's reading-order stream, so fixtures read like the book:
@@ -426,5 +427,290 @@ describe('a note held for a later position', () => {
     expect(linkFor(a, p, 'Ba4').status).toBe('placed');
     expect(linkFor(a, p, 'Nf6').status).toBe('placed');
     expect(lineTo(a, linkFor(a, p, 'Nf6'))).toBe('e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6');
+  });
+});
+
+describe('another game cited in the text, with its moves tagged main', () => {
+  // The game reaches a position, the text cites another game that branched off there, with a note
+  // of its own, and then the game resumes with its own next move. The model tags the cited moves
+  // main, since they were really played.
+  const p1 = page(
+    1,
+    `@game *1.e4 *1...e5 *2.Nf3 *2...Nf6
+     *2...Nc6 *3.Bb5 *3...a6 ( 3...Nf6 ) *4.Ba4 *4...Nf6
+     *3.Nxe5 *3...d6`,
+  );
+  const a = assemble([p1]);
+
+  it('keeps the cited game off the main line', () => {
+    expect(a.nodes[linkFor(a, p1, 'Nc6').node!]!.main).toBe(false);
+    expect(a.nodes[linkFor(a, p1, 'Ba4').node!]!.main).toBe(false);
+  });
+
+  it('resumes the main line where the game left it', () => {
+    expect(lineTo(a, linkFor(a, p1, 'd6'))).toBe('e4 e5 Nf3 Nf6 Nxe5 d6');
+    expect(a.nodes[linkFor(a, p1, 'd6').node!]!.main).toBe(true);
+  });
+});
+
+describe('local repair of misreadings that show up later', () => {
+  it('corrects a misread piece that was legal where it stood', async () => {
+    // "2 Nf3" read as "2 Qf3": legal, so the line only breaks at 4 Ng5.
+    const p = page(1, '@game *1.e4 *1...e5 *2.Qf3 *2...Nc6 *3.Bc4 *3...Nf6 *4.Ng5 *4...d5 *5.exd5 *5...Na5 *6.Bb5+ *6...c6');
+    expect(linkFor(assemble([p]), p, 'Ng5').status).toBe('unresolved');
+    const r = await repairLocally([p], new Set());
+    expect(r.repairs).toEqual([{ page: 1, index: 3, was: 'Qf3', now: 'Nf3' }]);
+    const fixed = r.pages[0]!;
+    expect(lineTo(r.assembly, linkFor(r.assembly, fixed, 'c6'))).toBe('e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6');
+    // The corrected move was never read that way from the page, so it is shown as a correction.
+    expect(linkFor(r.assembly, fixed, 'Nf3').status).toBe('repaired');
+  });
+
+  it('moves a bracket that was read as opening one move early', async () => {
+    // "After 3...Nf6 (or 3...d6 4 d4, while if 3...f5 4 d3) 4 O-O Nxe4 5 d4 Nd6 6 Bxc6 dxc6", read with 3...Nf6
+    // inside the bracket: 4 O-O then goes back to the main move 3...a6, where it is legal too,
+    // and only Nxe4 fails.
+    const p = page(1, '@game *1.e4 *1...e5 *2.Nf3 *2...Nc6 *3.Bb5 *3...a6 ( 3...Nf6 ( 3...d6 4.d4 ) 3...f5 4.d3 ) 4.O-O Nxe4 5.d4 Nd6 6.Bxc6 dxc6');
+    expect(linkFor(assemble([p]), p, 'Nxe4').status).not.toBe('placed');
+    const r = await repairLocally([p], new Set());
+    expect(lineTo(r.assembly, linkFor(r.assembly, r.pages[0]!, 'dxc6'))).toBe('e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6');
+  });
+
+  it('leaves a book that replays alone', async () => {
+    const p = page(1, '@game *1.e4 *1...e5 *2.Nf3 *2...Nc6 *3.Bb5 *3...a6');
+    const r = await repairLocally([p], new Set());
+    expect(r.repairs).toEqual([]);
+    expect(r.pages[0]).toBe(p);
+  });
+});
+
+describe('a threat the last move parried', () => {
+  it('shows "White was threatening 7 Bxc6" in the position before 6...b5', () => {
+    // A note to 6...b5 that says what it stopped: the capture 7 Bxc6 that White had in mind.
+    const p = page(1, '@game *1.e4 *1...e5 *2.Nf3 *2...Nc6 *3.Bb5 *3...a6 *4.Ba4 *4...Nf6 *5.O-O *5...Be7 *6.Re1 *6...b5 7.Bxc6');
+    const a = assemble([p]);
+    const threat = linkFor(a, p, 'Bxc6');
+    expect(threat).toMatchObject({ status: 'plan', reason: 'threat' });
+    expect(threat.plan?.arrows).toEqual([['a4', 'c6']]);
+    expect(lineTo(a, threat)).toBe('e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1');
+  });
+
+  it('plays out the line after the threat, through a pass', () => {
+    // The stopped threat, played out: 7 Bxc6 dxc6 8 Nxe5
+    const p = page(1, '@game *1.e4 *1...e5 *2.Nf3 *2...Nc6 *3.Bb5 *3...a6 *4.Ba4 *4...Nf6 *5.O-O *5...Be7 *6.Re1 *6...b5 7.Bxc6 dxc6 8.Nxe5');
+    const a = assemble([p]);
+    expect(linkFor(a, p, 'Bxc6')).toMatchObject({ status: 'plan', reason: 'threat' });
+    expect(lineTo(a, linkFor(a, p, 'Nxe5'))).toBe('e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 -- Bxc6 dxc6 Nxe5');
+  });
+
+  it('does not take the move after a failed one for a threat', () => {
+    // "2 Nf3 ... 4 Ng5 d5 5 exd5" read as "2 Qf3 ... 4 Ng5 d5 5 exd5": 4 Ng5 fails, and 4...d5 must
+    // not become a threat that carries the rest of the line through a pass.
+    const p = page(1, '@game *1.e4 *1...e5 *2.Qf3 *2...Nc6 *3.Bc4 *3...Nf6 *4.Ng5 *4...d5 *5.exd5');
+    const a = assemble([p]);
+    expect(linkFor(a, p, 'd5').status).toBe('unresolved');
+    expect(linkFor(a, p, 'exd5').status).not.toBe('placed');
+  });
+});
+
+describe('a diagram whose reading is in doubt', () => {
+  // After 1.e4 e5 2.Nf3 Nc6 3.Bb5, read with three squares wrong (knight on f3 as a rook, bishop on
+  // b5 as a pawn, and a piece on g4 that is not there).
+  const misread = 'r1bqkbnr/pppp1ppp/2n5/1P2p3/4P1N1/5R2/PPPP1PPP/RNBQK2R';
+  const text = '@game *1.e4 *1...e5 *2.Nf3 *2...Nc6 *3.Bb5 #D1 *3...a6';
+
+  it('is taken as a misread of the position just reached', () => {
+    const p = page(1, text, [{ ...diagram('D1', misread, 'b'), doubtful: true }]);
+    const a = assemble([p]);
+    expect(linkFor(a, p, 'D1').status).toBe('misread');
+    expect(lineTo(a, linkFor(a, p, 'D1'))).toBe('e4 e5 Nf3 Nc6 Bb5');
+  });
+
+  it('is not when its reading passed the checks', () => {
+    const p = page(1, text, [diagram('D1', misread, 'b')]);
+    expect(linkFor(assemble([p]), p, 'D1').status).toBe('unused');
+  });
+});
+
+describe('a new reading that needs a local correction too', () => {
+  it('keeps both when only together they make the line replay', async () => {
+    // "2 Nf3 ... 4 Ng5" read as "2 Qf3 ... 4 Kg5": Ng5, read again from the print, is still
+    // illegal until 2 Qf3 is corrected as well, and neither correction works alone.
+    const p = page(1, '@game *1.e4 *1...e5 *2.Qf3 *2...Nc6 *3.Bc4 *3...Nf6 *4.Kg5 *4...d5 *5.exd5 *5...Na5 *6.Bb5+ *6...c6');
+    expect((await repairLocally([p], new Set())).repairs).toEqual([]);
+    const r = await recheckMoves([p], new Set(), async () => ({ m: 'Ng5', cost: 0 }));
+    expect(r.improved).toEqual([{ page: 1, index: 7, m: 'Ng5' }]);
+    expect(lineTo(r.assembly, linkFor(r.assembly, r.pages[0]!, 'c6'))).toBe('e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6');
+  });
+});
+
+describe('a bracket that cites another game from move 1', () => {
+  it('returns to the game being read when the bracket closes', () => {
+    // A game followed from a diagram: "... 3 Bb5 (compare the Queen's Gambit, 1 d4 d5 2 c4), with
+    // ideas like Ra3. 3...a6 4 Ba4". The bracket starts a game of its own from the initial position.
+    const p = page(1, '#D1 *3.Bb5 ( 1.d4 1...d5 2.c4 ) ~w:Ra3 *3...a6 *4.Ba4', [diagram('D1', 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R', 'w')]);
+    const a = assemble([p]);
+    expect(lineTo(a, linkFor(a, p, 'c4'))).toBe('d4 d5 c4');
+    expect(lineTo(a, linkFor(a, p, 'Ba4'))).toBe('Bb5 a6 Ba4');
+    expect(a.nodes[linkFor(a, p, 'Ba4').node!]!.main).toBe(true);
+  });
+});
+
+describe('a diagram printed ahead of the game that leads to it', () => {
+  it('is matched when the game reaches it', () => {
+    // A test answer: the position, then the game's score "1.e4 e5 2.Nf3 Nc6 3.Bb5 - Diagram".
+    const p = page(1, '#D1 @game *1.e4 *1...e5 *2.Nf3 *2...Nc6 *3.Bb5 *3...a6', [diagram('D1', 'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R', 'b')]);
+    const a = assemble([p]);
+    expect(linkFor(a, p, 'D1').status).toBe('checkpoint');
+    expect(lineTo(a, linkFor(a, p, 'D1'))).toBe('e4 e5 Nf3 Nc6 Bb5');
+  });
+});
+
+describe('a diagram showing where a bracketed game ended', () => {
+  it('closes the bracket, and the text goes on from it', () => {
+    // A game cited in brackets (1.e4 c5 2.Nf3), then a diagram of where it led, then 2...d6 3.d4
+    const p = page(1, '( 1.e4 1...c5 2.Nf3 ) #D1 *2...d6 *3.d4', [diagram('D1', 'rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R', 'b')]);
+    const a = assemble([p]);
+    expect(linkFor(a, p, 'D1').status).toBe('checkpoint');
+    expect(lineTo(a, linkFor(a, p, 'd4'))).toBe('e4 c5 Nf3 d6 d4');
+    expect(a.nodes[linkFor(a, p, 'd4').node!]!.main).toBe(true);
+  });
+});
+
+describe('a correction that was the wrong one', () => {
+  // "3 g4" read as "3 Bg4": no bishop can go there, so it is corrected to the only piece that can,
+  // the knight on e5, and the line only breaks at 4 Bg2, with the g-pawn still on g2.
+  const p = page(1, '@game *1.Nf3 *1...Nf6 *2.Ne5 *2...d6 *3.Bg4 *3...e6 *4.Bg2');
+
+  it('is looked at again before the move that failed after it', () => {
+    const a = assemble([p]);
+    expect(a.nodes[linkFor(a, p, 'Bg4').node!]!.san).toBe('Ng4');
+    expect(suspectMoves([p], a).map((s) => s.was)).toEqual(['Bg4', 'Bg2']);
+  });
+
+  it('is replaced by what the print says', async () => {
+    const r = await recheckMoves([p], new Set(), async (s) => ({ m: s.was === 'Bg4' ? 'g4' : s.was, cost: 0 }));
+    expect(lineTo(r.assembly, linkFor(r.assembly, r.pages[0]!, 'Bg2'))).toBe('Nf3 Nf6 Ne5 d6 g4 e6 Bg2');
+  });
+});
+
+describe('choosing among the corrections of a move by what follows it', () => {
+  it('takes the one that lets the moves after it replay', async () => {
+    // "4 Nc3" read as "4 Bc3": both Nc3 and Be3 are legal readings, and only after Nc3 do the
+    // moves after it ("5 Nb5 Bc5 6 Nfxd4") replay.
+    const p = page(1, '@game *1.e4 *1...e5 *2.Nf3 *2...Nc6 *3.d4 *3...exd4 *4.Bc3 *4...Nf6 *5.Nb5 *5...Bc5 *6.Nfxd4 *6...O-O');
+    const a = assemble([p]);
+    expect(linkFor(a, p, 'Bc3').candidates?.sort()).toEqual(['Be3', 'Nc3']);
+    const r = await repairLocally([p], new Set());
+    expect(lineTo(r.assembly, linkFor(r.assembly, r.pages[0]!, 'O-O'))).toBe('e4 e5 Nf3 Nc6 d4 exd4 Nc3 Nf6 Nb5 Bc5 Nfxd4 O-O');
+  });
+});
+
+describe('reading a page again whole when it replays badly', () => {
+  it('keeps the new reading only when more of the book replays, and tries each page once', async () => {
+    const good = page(1, '@game *1.e4 *1...e5 *2.Nf3 *2...Nc6 *3.Bb5 *3...a6 *4.Ba4 *4...Nf6 *5.O-O *5...Be7 *6.Re1 *6...b5 *7.Bb3 *7...d6');
+    // A bad reading: the moves after 2.Nf3 are read for the other side, so none of them replays.
+    const bad = page(1, '@game *1.e4 *1...e5 *2.Nf3 *2...Nf3 *3.Nc6 *3...Bb5 *4.a6 *4...Ba4 *5.Nf6 *5...O-O *6.Be7 *6...Re1 *7.b5 *7...Bb3');
+    expect(suspectPages(assemble([bad]))).toEqual([1]);
+    expect(suspectPages(assemble([good]))).toEqual([]);
+
+    const tried = new Set<number>();
+    let calls = 0;
+    const kept = await recheckPages([bad], tried, async () => { calls++; return { items: good.items, cost: 0.01 }; });
+    expect(kept.improved).toEqual([1]);
+    expect(kept.pages[0]!.items).toBe(good.items);
+
+    // Tried once already: no second call. And a reading no better than the first is not kept.
+    await recheckPages([bad], tried, async () => { calls++; return { items: good.items, cost: 0.01 }; });
+    expect(calls).toBe(1);
+    const worse = await recheckPages([bad], new Set(), async () => ({ items: bad.items, cost: 0.01 }));
+    expect(worse.improved).toEqual([]);
+    expect(worse.pages[0]!.items).toBe(bad.items);
+  });
+});
+
+describe('the file that says which piece moved, misread', () => {
+  it('reads "Rcd3" as "Red3" when only the rook on e3 can go there', () => {
+    const p = page(1, '@game *1.e4 *1...e5 *2.Nf3 *2...Nc6 *3.Bb5 *3...Nf6 *4.O-O *4...Be7 *5.Re1 *5...O-O *6.Re3 *6...d6 *7.h3 *7...a6 *8.Rcd3 *8...Bd7');
+    const a = assemble([p]);
+    expect(linkFor(a, p, 'Rcd3').status).toBe('repaired');
+    expect(lineTo(a, linkFor(a, p, 'Bd7'))).toBe('e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Be7 Re1 O-O Re3 d6 h3 a6 Rd3 Bd7');
+  });
+});
+
+describe('a game whose heading was missed, after a diagram', () => {
+  it('starts a new game rather than an alternative first move of the game before, and gives it a main line', () => {
+    // The first game; then a diagram from the second game (after 1 d4 d5 2 c4 e6), its score read
+    // as a side line with no heading, and the answer's main moves.
+    const d1 = diagram('D1', 'rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR', 'w');
+    const p1 = page(1, '@game *1.e4 *1...e5 *2.Nf3 *2...Nc6 *3.Bb5 *3...a6 #D1 1.d4 d5 2.c4 e6', [d1]);
+    const p2 = page(2, '*3.Nc3 *3...Nf6 *4.Bg5 *4...Be7 *5.Rc1 *5...O-O');
+    const a = assemble([p1, p2]);
+    const d4 = linkFor(a, p1, 'd4');
+    expect(a.nodes[d4.node!]!.fragment).not.toBe(a.nodes[linkFor(a, p1, 'e4').node!]!.fragment);
+    expect(linkFor(a, p1, 'D1').status).toBe('checkpoint');
+    const last = linkFor(a, p2, 'O-O');
+    expect(lineTo(a, last)).toBe('d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 Rc1 O-O');
+    expect(a.nodes[last.node!]!.main).toBe(true);
+  });
+});
+
+describe('a page that continues a position from the page before', () => {
+  it('asks for the earlier page when its first line fails before any heading or diagram', () => {
+    // Moves about a diagram on the page before: 1.h3 fits the opening position too, Rbb3 nothing.
+    const p = page(5, '*1.h3 *1...Rbb3 *2.Rc8 @game *1.e4 *1...c6', [], true);
+    expect(continuesEarlierPage(assemble([p]).links)).toBe(true);
+    const fine = page(5, '@game *1.e4 *1...c6 *2.d4 *2...Rbb3', [], true);
+    expect(continuesEarlierPage(assemble([fine]).links)).toBe(false);
+  });
+});
+
+describe('a diagram telling corrections apart', () => {
+  it('chooses the correction after which the diagram matches the game', async () => {
+    // "5...Nxd5", a misprint for 5...Bxd5: Qxd5 is legal too, the moves after it fit either, and
+    // only after Bxd5 does the game reach the diagram printed after 6...exd5.
+    const d1 = diagram('D1', 'rn1qkbnr/p1p2ppp/1p6/3p4/3P4/5N2/PPP2PPP/R1BQKB1R', 'w');
+    const p = page(1, '@game *1.e4 *1...b6 *2.d4 *2...Bb7 *3.Nc3 *3...e6 *4.Nf3 *4...d5 *5.exd5 *5...Nxd5 *6.Nxd5 *6...exd5 #D1 *7.Bd3', [d1]);
+    const a = assemble([p]);
+    expect(linkFor(a, p, 'Nxd5').candidates?.sort()).toEqual(['Bxd5', 'Qxd5']);
+    const r = await repairLocally([p], new Set());
+    expect(linkFor(r.assembly, r.pages[0]!, 'D1').status).toBe('checkpoint');
+    expect(lineTo(r.assembly, linkFor(r.assembly, r.pages[0]!, 'Bd3'))).toBe('e4 b6 d4 Bb7 Nc3 e6 Nf3 d5 exd5 Bxd5 Nxd5 exd5 Bd3');
+  });
+});
+
+describe('the game going on after analysis printed in bold and a move mentioned in passing', () => {
+  it('continues the game, not the move mentioned', () => {
+    // 3.Bc4 is the game; 3.Bb5 a6 4.Ba4 Nf6 is analysis, its last moves printed in bold (so read as
+    // main); "3.Bb5 is the critical try" mentions it again; then the game goes on with 3...Bc5.
+    const p = page(1, '@game *1.e4 *1...e5 *2.Nf3 *2...Nc6 *3.Bc4 3.Bb5 3...a6 *4.Ba4 *4...Nf6 3.Bb5 *3...Bc5 *4.c3');
+    const a = assemble([p]);
+    expect(lineTo(a, linkFor(a, p, 'c3'))).toBe('e4 e5 Nf3 Nc6 Bc4 Bc5 c3');
+    expect(a.nodes[linkFor(a, p, 'c3').node!]!.main).toBe(true);
+  });
+});
+
+describe('a diagram, then the game that led to it in brackets', () => {
+  it('reads the bracket as that game, and goes on from the diagram when it closes', () => {
+    // A diagram, the game it comes from in brackets (1.d4 d5 2.c4 e6), then 3.Nc3, after another game.
+    const d1 = diagram('D1', 'rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR', 'w');
+    const p = page(1, '@game *1.e4 *1...e5 *2.Nf3 *2...Nc6 #D1 ( 1.d4 1...d5 2.c4 2...e6 ) *3.Nc3 *3...Nf6', [d1]);
+    const a = assemble([p]);
+    expect(linkFor(a, p, 'D1').status).toBe('checkpoint');
+    const last = linkFor(a, p, 'Nf6');
+    expect(lineTo(a, last)).toBe('d4 d5 c4 e6 Nc3 Nf6');
+    expect(a.nodes[last.node!]!.main).toBe(true);
+  });
+});
+
+describe('a move just played, mentioned again', () => {
+  it('shows the position it made, without moving the line', () => {
+    // 3...f5, then a comment naming ...f5 again, then 4.e4
+    const p = page(1, '@game *1.d4 *1...d5 *2.c4 *2...dxc4 *3.Nc3 *3...f5 ...f5 *4.e4');
+    const a = assemble([p]);
+    const mention = linkFor(a, p, 'f5', 1);
+    expect(mention.status).toBe('placed');
+    expect(mention.node).toBe(linkFor(a, p, 'f5').node);
+    expect(lineTo(a, linkFor(a, p, 'e4'))).toBe('d4 d5 c4 dxc4 Nc3 f5 e4');
   });
 });

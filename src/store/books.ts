@@ -130,6 +130,10 @@ export interface PageRecord {
   rechecked?: string[];
   /** Indices of items on this page that have been read again from a magnified crop. */
   rereadMoves?: number[];
+  /** Indices of unplaced moves on this page that the local repair has looked at. */
+  repairTried?: number[];
+  /** Set once the page's moves have been read a second time whole (see recheckPages). */
+  pageReread?: true;
   at: number;
 }
 
