@@ -5,15 +5,19 @@
 
 import { findDiagrams, occupancy, type FracBox, type GrayImage } from './diagrams.ts';
 import { findGutter, orderTokens, pageRenderSize, withDiagramMarkers, type PlacedDiagram } from './layout.ts';
-import { readDiagram, readMove, readPage, type CallOptions, type ReasoningEffort, type Usage } from './openrouter.ts';
-import { DIAGRAM_PROMPT_VERSION, PAGE_PROMPT_VERSION, type MoveContext } from './prompt.ts';
+import { DEFAULT_MODEL, readDiagram, readMove, readPage, type CallOptions, type ReasoningEffort, type Usage } from './openrouter.ts';
+import { DIAGRAM_PROMPT_VERSION, PAGE_PROMPT_VERSION, type DiagramReading, type MoveContext, type PageItems } from './prompt.ts';
+import { alignMoves, figurine } from './annotations.ts';
+import { localDiagram } from './pieces.ts';
+import { figurineBoard } from './figurine-board.ts';
+import { readScore, splitScoreTokens } from './score.ts';
 import { applyColours, readDiagramChecked } from './read-diagram.ts';
 import type { PagePerception, PerceivedDiagram, PerceivedItem, Token } from './types.ts';
 
 /** Bump the suffix when preparation changes in a way that moves token ids or diagram boxes. */
-export const PREPARE_VERSION = 'prep6';
+export const PREPARE_VERSION = 'prep7';
 /** Cached readings are only valid for the prompts and preparation they were made with. */
-export const PIPELINE_VERSION = `${PREPARE_VERSION}.${PAGE_PROMPT_VERSION}.${DIAGRAM_PROMPT_VERSION}`;
+export const PIPELINE_VERSION = `${DEFAULT_MODEL.replace('/', '_')}.${PREPARE_VERSION}.${PAGE_PROMPT_VERSION}.${DIAGRAM_PROMPT_VERSION}`;
 
 /** Access to one page. Boxes are fractions of the page as it is displayed: [x0, y0, x1, y1]. */
 export interface PageSource {
@@ -34,12 +38,14 @@ export interface PageSource {
 export interface PreparedDiagram extends PlacedDiagram {
   /** Which squares hold a piece according to the pixels; null if that could not be measured. */
   occupied: string[] | null;
+  local?: DiagramReading | null;
 }
 
 /** Everything about a page that needs no model. */
 export interface PreparedPage {
   source: 'text-layer' | 'ocr';
   tokens: Token[];
+  score?: PageItems | null;
   diagrams: PreparedDiagram[];
   /** Longer side, in pixels, of the image the page call should be given. */
   imageSize: number;
@@ -49,15 +55,40 @@ export interface PreparedPage {
   detectMs: number;
 }
 
-const SQUARE = /(^|[^a-z])[a-h][1-8]/;
+const SQUARE = /(^|[^a-z]|[a-h]x|[KQRBN][a-h1-8]?x?)[a-h](?:[1-8]|l(?![a-z]))/;
 /** Descriptive notation names no squares: "P-K4", "Kt-KB3", "BxKtP", "QxP", "R-Q1". */
 const DESCRIPTIVE = /(^|[^A-Za-z])(P|Kt|N|B|R|Q|K)[-x×]([KQ]?(Kt|[NBRP])|[KQ][1-8])/;
 const CASTLING = /^(\d+\.*)?(castles|[O0]-[O0])/i;
-const looksLikeMove = (text: string): boolean => SQUARE.test(text.replace(/l/g, '1')) || DESCRIPTIVE.test(text) || CASTLING.test(text);
+function looksLikeMove(text: string): boolean {
+  const word = text.replace(/…/g, '...').replace(/[–—]/g, '-');
+  return SQUARE.test(word) || DESCRIPTIVE.test(word) || CASTLING.test(word);
+}
 
 /** Whether a page could hold chess at all: a diagram, or a word that looks like a move in any notation. */
 export function pageMayHaveChess(tokens: Token[], diagramCount: number): boolean {
-  return diagramCount > 0 || tokens.some((t) => looksLikeMove(t.text));
+  return diagramCount > 0 || tokens.some((t, i) => looksLikeMove(t.text) ||
+    (/^(?:[KQ]?(?:Kt|[KQRBNP]))$/i.test(t.text) && DESCRIPTIVE.test(tokens.slice(i, i + 5).map((w) => w.text).join('').replace(/[–—]/g, '-'))));
+}
+
+// A single rank in a box wide enough for two characters can be a pawn
+// push missing its file. Read the line in isolation, keeping the original
+// box and accepting only an overlapping square with the same rank.
+async function recoverFiles(src: PageSource, tokens: Token[]): Promise<void> {
+  const aspect = await src.aspect();
+  let remaining = 3;
+  for (const [index, token] of tokens.entries()) {
+    if (!/^[1-8]$/.test(token.text) || !/^\d{1,3}\.?$/.test(tokens[index - 1]?.text ?? '')) continue;
+    const [x, y, r, b] = token.box;
+    const h = b - y;
+    if ((r - x) * aspect < h || !tokens.slice(Math.max(0, index - 8), index - 1)
+      .some((t) => Number(t.text) === Number(tokens[index - 1].text) - 1)) continue;
+    const words = await src.ocr([Math.max(0, x - 5 * h / aspect), Math.max(0, y - h * 0.5),
+      Math.min(1, r + 9 * h / aspect), Math.min(1, b + h * 0.35)]);
+    const match = words.find((w) => /^[a-h][1-8]$/.test(w.text) && w.text[1] === token.text &&
+      Math.min(w.box[2], r) - Math.max(w.box[0], x) > (r - x) * 0.75);
+    if (match) token.text = match.text;
+    if (--remaining === 0) break;
+  }
 }
 
 export async function preparePage(src: PageSource): Promise<PreparedPage> {
@@ -78,17 +109,30 @@ export async function preparePage(src: PageSource): Promise<PreparedPage> {
       tokens = [...left, ...right];
     }
     tokens = orderTokens(tokens);
+    await recoverFiles(src, tokens);
     ocrMs = Date.now() - started;
   }
 
+  if (!scanned && tokens.some((t) => t.bold)) tokens = splitScoreTokens(tokens);
   const marked = withDiagramMarkers(tokens, boxes, scanned);
   // Squares need to be about 50 pixels wide for the occupancy analysis.
-  const large = marked.diagrams.length ? await src.gray(2400) : null;
-  const diagrams = marked.diagrams.map((d) => ({ ...d, occupied: large && occupancy(large, d.box) }));
+  const large = marked.diagrams.length || scanned ? await src.gray(2400) : null;
+  if (scanned && large) {
+    for (const token of marked.tokens) {
+      const symbol = figurine(large, token);
+      if (symbol) token.figurine = symbol;
+    }
+  }
+  const diagrams = marked.diagrams.map((d) => {
+    const occupied = large && occupancy(large, d.box);
+    const text = scanned ? null : figurineBoard(tokens, d.box, occupied);
+    return { ...d, occupied, local: text ?? (large && localDiagram(large, d.box)) };
+  });
 
   return {
     source: scanned ? 'ocr' : 'text-layer',
     tokens: marked.tokens,
+    score: scanned ? null : readScore(marked.tokens),
     diagrams,
     imageSize: pageRenderSize(marked.tokens, await src.aspect()),
     mayHaveChess: pageMayHaveChess(marked.tokens, diagrams.length),
@@ -128,10 +172,83 @@ const addUsage = (a: Usage, b: Usage): Usage => ({
   cost: a.cost + b.cost,
 });
 
-/** The model stage: one call for the page's moves, and one per diagram on a close crop, side by side. */
+const free = (): Usage => ({ promptTokens: 0, completionTokens: 0, reasoningTokens: 0, cost: 0 });
+
+export function needsModel(prepared: PreparedPage): boolean {
+  return prepared.mayHaveChess && (!prepared.score || prepared.diagrams.some((d) => !d.local));
+}
+
+/** Even a good transcription can omit a diagram or point at the wrong words.
+ * Use the actual marker token exactly once, retaining any caption side. */
+export function anchorDiagrams(prepared: PreparedPage, raw: PerceivedItem[]): PerceivedItem[] {
+  const items: PerceivedItem[] = [];
+  const pending = new Map(prepared.diagrams.map((d) => [d.id, d]));
+  // Token ids in old OCR layers can be out of order. Preserve the order
+  // seen in the image where the marker was actually transcribed.
+  for (const item of raw) {
+    if (item.k !== 'diagram') items.push(item);
+    else {
+      const marker = pending.get(item.m);
+      if (!marker) continue;
+      items.push({ ...item, t: [marker.token], d: 0 });
+      pending.delete(item.m);
+    }
+  }
+  for (const d of pending.values()) {
+    const marker: PerceivedItem = { k: 'diagram', t: [d.token], d: 0, n: null, s: null, m: d.id };
+    const at = items.findIndex((i) => i.t[0] > d.token);
+    items.splice(at < 0 ? items.length : at, 0, marker);
+  }
+  return items;
+}
+
+/** Highlight the parts already known while a key or a remote reading is
+ * pending. This partial result must never enter the completed-page cache. */
+export function localPreview(prepared: PreparedPage, page: number): PagePerception | null {
+  const diagrams = prepared.diagrams.flatMap((d) => d.local ? [{ id: d.id, box: d.box, ...d.local }] : []);
+  if (!prepared.score && !diagrams.length) return null;
+  const markers = prepared.diagrams.filter((d) => d.local);
+  const items = anchorDiagrams({ ...prepared, diagrams: markers }, prepared.score?.items ?? []);
+  return { page, page_kind: 'chess', items, diagrams };
+}
+
+/** Dense two-column scans lose small figurines when a provider shrinks the
+ * full image. Read each column at useful resolution with its original ids. */
+async function readMoves(src: PageSource, prepared: PreparedPage, opts: CallOptions) {
+  const { tokens, imageSize, diagrams } = prepared;
+  const gutter = prepared.source === 'ocr' && tokens.length >= 300 ? findGutter(tokens) : null;
+  if (gutter === null || diagrams.some(({ box }) => box[0] < gutter && box[2] > gutter)) {
+    return readPage(tokens, await src.jpeg(imageSize), opts);
+  }
+  const columns = [
+    tokens.filter((t) => (t.box[0] + t.box[2]) / 2 < gutter),
+    tokens.filter((t) => (t.box[0] + t.box[2]) / 2 >= gutter),
+  ];
+  const reads = await Promise.all(columns.map(async (words, i) => {
+    const box: FracBox = [
+      i ? gutter : Math.max(0, Math.min(...words.map((t) => t.box[0])) - 0.035),
+      Math.max(0, Math.min(...words.map((t) => t.box[1])) - 0.025),
+      i ? Math.min(1, Math.max(...words.map((t) => t.box[2])) + 0.035) : gutter,
+      Math.min(1, Math.max(...words.map((t) => t.box[3])) + 0.025),
+    ];
+    return readPage(words, await src.crop(box, 1024, 0), opts);
+  }));
+  return {
+    value: { items: reads.flatMap((r) => r.value.items), page_kind: reads.some((r) => r.value.page_kind === 'chess') ? 'chess' as const : 'prose' as const },
+    usage: addUsage(reads[0].usage, reads[1].usage),
+    ms: Math.max(reads[0].ms, reads[1].ms),
+  };
+}
+
+/** The score and each board can be solved independently. Only render and
+ * send images for the parts the local readers couldn't handle. */
 export async function readPreparedPage(src: PageSource, prepared: PreparedPage, pageNumber: number, opts: ReadOptions): Promise<PageResult> {
-  const pageCall = src.jpeg(prepared.imageSize).then((image) => readPage(prepared.tokens, image, opts));
+  if (!prepared.mayHaveChess) return { perception: emptyPage(pageNumber), usage: free(), checks: [], pageMs: 0, diagramMs: 0 };
+  const pageCall = prepared.score
+    ? { value: prepared.score, ms: 0, usage: free() }
+    : readMoves(src, prepared, opts);
   const diagramCalls = prepared.diagrams.map(async (d) => {
+    if (d.local) return { reading: d.local, usage: free(), ms: 0, attempts: 0, problems: [], mismatches: null, corrected: 0 };
     const crop = await src.crop(d.box, 900, 0.12);
     return readDiagramChecked(crop, d.occupied, {
       ...opts,
@@ -141,9 +258,8 @@ export async function readPreparedPage(src: PageSource, prepared: PreparedPage, 
   });
   const [page, ...read] = await Promise.all([pageCall, ...diagramCalls]);
 
-  // Diagrams are the ones found locally and nothing else: drop any the model claims beyond those.
-  const known = new Set(prepared.diagrams.map((d) => d.id));
-  const items = page.value.items.filter((i) => i.k !== 'diagram' || known.has(i.m));
+  const moves = prepared.score ? page.value.items : alignMoves(prepared.tokens, page.value.items);
+  const items = anchorDiagrams(prepared, moves);
 
   // Side to move: what the crop shows wins; otherwise what the page call read from a caption.
   const captionSide = new Map(items.filter((i) => i.k === 'diagram').map((i) => [i.m, i.s]));
@@ -157,7 +273,7 @@ export async function readPreparedPage(src: PageSource, prepared: PreparedPage, 
   }));
 
   return {
-    perception: { page: pageNumber, page_kind: page.value.page_kind, items, diagrams },
+    perception: { page: pageNumber, page_kind: page.value.page_kind, items, diagrams, ...(prepared.score ? { verbatim: true } : {}) },
     usage: read.reduce((u, r) => addUsage(u, r.usage), page.usage),
     pageMs: page.ms,
     diagramMs: Math.max(0, ...read.map((r) => r.ms)),
@@ -177,9 +293,8 @@ export async function readPreparedPage(src: PageSource, prepared: PreparedPage, 
  * locally, as in `readPreparedPage`.
  */
 export async function rereadPageItems(src: PageSource, prepared: PreparedPage, opts: CallOptions): Promise<{ items: PerceivedItem[]; usage: Usage }> {
-  const page = await readPage(prepared.tokens, await src.jpeg(prepared.imageSize), opts);
-  const known = new Set(prepared.diagrams.map((d) => d.id));
-  return { items: page.value.items.filter((i) => i.k !== 'diagram' || known.has(i.m)), usage: page.usage };
+  const page = await readMoves(src, prepared, opts);
+  return { items: anchorDiagrams(prepared, alignMoves(prepared.tokens, page.value.items)), usage: page.usage };
 }
 
 /**

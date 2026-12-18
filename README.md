@@ -59,8 +59,11 @@ npm run build
    pick the `dist` folder.
 2. Open a chess PDF in a tab and click the Inkboard toolbar button, or right-click the
    page and choose **Open in Inkboard**. You can also open the reader and drop a file on it.
-3. Paste an [OpenRouter](https://openrouter.ai) API key in the reader's **Settings**.
-   Inkboard sends pages to a vision model for analysis and saves the results locally.
+3. Inkboard can read clear digital scores and familiar diagrams without a key.
+   For scans and uncertain readings, add an [OpenRouter](https://openrouter.ai) API key in
+   **Settings**. Inkboard sends the needed text and images to
+   [DeepSeek V4.1 Flash 1017](https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017)
+   and saves completed readings in this browser. These requests cost money.
 
 If the PDF is on your disk (a `file://` tab), turn on **Allow access to file URLs** on the
 extension's details page, or drop the file on the reader instead.

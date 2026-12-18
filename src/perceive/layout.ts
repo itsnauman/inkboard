@@ -90,7 +90,10 @@ export function withDiagramMarkers(tokens: Token[], boxes: FracBox[], reorder: b
   if (reorder) {
     merged = orderTokens([...kept, ...markers]);
   } else {
-    merged = [...kept];
+    // In some PDFs the page number is physically last but is the first
+    // text object. Don't insert every board ahead of the entire score.
+    const footer = kept.filter((t) => t.box[1] > 0.9 && /^\d+$/.test(t.text));
+    merged = [...kept.filter((t) => !footer.includes(t)), ...footer];
     // On a two-column page a diagram belongs among the words of its own column.
     const gutter = findGutter(kept);
     const sameColumn = (t: Token, marker: Token) => gutter === null || midX(t.box) < gutter === midX(marker.box) < gutter;

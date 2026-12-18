@@ -23,9 +23,9 @@ import type { Token } from './types.ts';
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
-export const DEFAULT_MODEL = 'google/gemini-3.8-flash';
+export const DEFAULT_MODEL = 'deepseek/deepseek-v4.1-flash-1017';
 
-export type ReasoningEffort = 'minimal' | 'low' | 'medium' | 'high';
+export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high';
 
 export interface CallOptions {
   apiKey: string;
@@ -83,8 +83,16 @@ interface JsonCall<T> {
 }
 
 async function callJson<T>(call: JsonCall<T>, opts: CallOptions): Promise<CallResult<T>> {
+  const model = opts.model ?? DEFAULT_MODEL;
+  // This snapshot offers none, low, high and max. Keep the extra reasoning
+  // budget for the rechecks that actually requested it.
+  let effort = opts.reasoningEffort;
+  if (model === DEFAULT_MODEL) {
+    if (!effort || effort === 'minimal') effort = 'low';
+    if (effort === 'medium') effort = 'high';
+  }
   const body = {
-    model: opts.model ?? DEFAULT_MODEL,
+    model,
     max_tokens: opts.maxTokens ?? 20000,
     messages: [
       { role: 'system', content: call.system },
@@ -99,8 +107,17 @@ async function callJson<T>(call: JsonCall<T>, opts: CallOptions): Promise<CallRe
     ],
     response_format: { type: 'json_schema', json_schema: { name: call.schemaName, strict: true, schema: call.schema } },
     // Only route to endpoints that actually enforce the schema.
-    provider: { require_parameters: true },
-    ...(opts.reasoningEffort ? { reasoning: { effort: opts.reasoningEffort } } : {}),
+    provider: {
+      require_parameters: true,
+      // Dense pages can time out on slower providers. Prefer fast routes
+      // within the price ceiling (USD per million tokens), same model only.
+      ...(model === DEFAULT_MODEL ? {
+        order: ['relace/prime', 'wafer/us'],
+        sort: 'throughput',
+        max_price: { prompt: 0.25, completion: 0.55 },
+      } : {}),
+    },
+    ...(effort ? { reasoning: { effort } } : {}),
   };
   const timeoutMs = opts.timeoutMs ?? 180_000;
 
@@ -131,13 +148,21 @@ async function callJson<T>(call: JsonCall<T>, opts: CallOptions): Promise<CallRe
     usage.reasoningTokens += json?.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
     usage.cost += json?.usage?.cost ?? 0;
 
+    // Repeating a truncated request at full effort can spend the entire
+    // budget on deliberation again. Give transcription one direct attempt.
+    if (model === DEFAULT_MODEL && json?.choices?.[0]?.finish_reason === 'length') {
+      if (attempt || effort === 'none') throw new OpenRouterError('model output was cut off', 200, false);
+      body.reasoning = { effort: 'none' };
+      continue;
+    }
     if (!error && res.ok && json?.choices?.[0]?.message?.content) {
       let value: T;
       try {
         value = call.parse(JSON.parse(json.choices[0].message.content));
-      } catch {
+      } catch (e) {
         // Now and then a model rambles until it runs out of room, or emits broken JSON. A fresh attempt usually behaves.
         if (attempt < 2) continue;
+        if (e instanceof Error && !(e instanceof SyntaxError)) throw new OpenRouterError(e.message, 200, false);
         const cutOff = json.choices[0].finish_reason === 'length';
         throw new OpenRouterError(cutOff ? 'model output was cut off before the JSON finished' : 'model did not return valid JSON', 200, false);
       }
@@ -185,6 +210,7 @@ export function repeatsItself(page: PageItems): boolean {
 
 /** Read the moves and structure of one page. `tokens` already contain a marker for each diagram. */
 export function readPage(tokens: Token[], imageDataUrl: string, opts: CallOptions): Promise<CallResult<PageItems>> {
+  const ids = new Set(tokens.map((t) => t.id));
   return callJson(
     {
       system: PAGE_PROMPT,
@@ -192,7 +218,18 @@ export function readPage(tokens: Token[], imageDataUrl: string, opts: CallOption
       imageDataUrl,
       schemaName: 'page_reading',
       schema: PAGE_SCHEMA,
-      parse: normalizePage,
+      parse: (raw) => {
+        if (!Array.isArray((raw as Partial<PageItems>)?.items)) throw new Error('missing items');
+        const page = normalizePage(raw);
+        for (const item of page.items) {
+          item.t = [...new Set(item.t.filter((id) => ids.has(id)))];
+          if (item.k === 'diagram' || item.k === 'game') continue;
+          // A schema-valid response can still collapse an entire line into
+          // one highlight. cleanSan would silently discard all but one move.
+          if (!item.m.trim() || (!item.p && /\s/.test(item.m.trim()))) throw new Error('expected one move per annotation');
+        }
+        return page;
+      },
       sound: (page) => !repeatsItself(page),
     },
     opts,

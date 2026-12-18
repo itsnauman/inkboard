@@ -8,6 +8,10 @@ export type Side = 'w' | 'b';
 export interface Token {
   id: number;
   text: string;
+  bold?: boolean;
+  italic?: boolean;
+  /** High-confidence inline piece symbol on a scan. */
+  figurine?: string;
   box: [number, number, number, number];
 }
 
@@ -66,6 +70,8 @@ export interface PagePerception {
   page_kind: 'chess' | 'prose' | 'other';
   diagrams: PerceivedDiagram[];
   items: PerceivedItem[];
+  /** SAN was read from the digital score. Preserve its piece letters during local repair. */
+  verbatim?: true;
   /** True when the previous page was not analyzed, so no context carries over. */
   gapBefore?: boolean;
 }

@@ -78,6 +78,7 @@ export class Reader {
     this.task = pdfjsLib.getDocument({
       // PDF.js takes ownership of the buffer it is given; keep the caller's copy intact.
       data: new Uint8Array(bytes.slice(0)),
+      fontExtraProperties: true, // Keep font names so the score can be distinguished from notes.
       cMapUrl: `${ASSETS}cmaps/`,
       cMapPacked: true,
       standardFontDataUrl: `${ASSETS}standard_fonts/`,

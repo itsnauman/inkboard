@@ -9,6 +9,8 @@ import { OpenRouterError } from '../perceive/openrouter.ts';
 import {
   PIPELINE_VERSION,
   emptyPage,
+  needsModel,
+  localPreview,
   pageMayHaveChess,
   preparePage,
   readPreparedPage,
@@ -72,6 +74,7 @@ export class BookAnalysis {
   private readonly records = new Map<number, PageRecord>();
   /** Pages looked at locally but not read by the model (no key yet). */
   private readonly prepared = new Map<number, PreparedPage>();
+  private readonly previews = new Map<number, PagePerception>();
   private readonly states = new Map<number, PageState>();
   private readonly backfillDepth = new Map<number, number>();
   private queue: number[] = [];
@@ -142,7 +145,7 @@ export class BookAnalysis {
   }
 
   perception(page: number): PagePerception | undefined {
-    return this.records.get(page)?.perception;
+    return this.records.get(page)?.perception ?? this.previews.get(page);
   }
 
   /** What became of the item a highlight points at. */
@@ -169,7 +172,7 @@ export class BookAnalysis {
     const wanted = pages.filter((p) => {
       if (p < 1 || p > this.pdf.numPages) return false;
       const kind = this.state(p).kind;
-      return kind === 'idle' || kind === 'queued' || kind === 'error' || kind === 'no-key';
+      return kind === 'idle' || kind === 'queued' || kind === 'error' || (kind === 'no-key' && !!this.settings().apiKey);
     });
     this.queue = [...wanted, ...this.queue.filter((p) => !wanted.includes(p))];
     for (const p of wanted) this.states.set(p, { kind: 'queued' });
@@ -273,12 +276,21 @@ export class BookAnalysis {
         return;
       }
       const { apiKey } = this.settings();
-      if (!apiKey) {
+      const remote = needsModel(prepared);
+      if (remote && !this.previews.has(page)) {
+        const partial = localPreview(prepared, page);
+        if (partial) {
+          this.previews.set(page, partial);
+          this.reassemble();
+          if (prepared.score) this.backfill(page);
+        }
+      }
+      if (!apiKey && remote) {
         this.setState(page, { kind: 'no-key' });
         return;
       }
       keyUsed = apiKey;
-      this.setState(page, { kind: 'reading' });
+      if (remote) this.setState(page, { kind: 'reading' });
       const result = await readPreparedPage(src, prepared, page, { apiKey, reasoningEffort: 'low' });
       if (this.stopped) return;
       await this.finish(page, prepared, result.perception, result.usage.cost);
@@ -301,6 +313,7 @@ export class BookAnalysis {
     const record: PageRecord = { hash: this.hash, page, version: PIPELINE_VERSION, prepared, perception, cost, at: Date.now() };
     this.records.set(page, record);
     this.prepared.delete(page);
+    this.previews.delete(page);
     await putPage(record);
     this.states.set(page, { kind: 'done' });
     this.reassemble();
@@ -309,11 +322,11 @@ export class BookAnalysis {
   }
 
   /** Every page read so far, in order, marked where one does not follow on from the one before. */
-  private orderedPerceptions(): PagePerception[] {
-    const pages = [...this.records.keys()].sort((a, b) => a - b);
+  private orderedPerceptions(includePreviews = false): PagePerception[] {
+    const pages = [...this.records.keys(), ...(includePreviews ? this.previews.keys() : [])].sort((a, b) => a - b);
     let previous = -10;
     return pages.map((p) => {
-      const perception = { ...this.records.get(p)!.perception, gapBefore: p !== previous + 1 };
+      const perception = { ...this.perception(p)!, gapBefore: p !== previous + 1 };
       previous = p;
       return perception;
     });
@@ -333,8 +346,16 @@ export class BookAnalysis {
         this.recheckWanted = false;
         const passStart = performance.now();
         const { apiKey } = this.settings();
-        if (!apiKey) return;
         const touched = new Set<number>();
+        if (!apiKey) {
+          await this.repairLocallyAndKeep(touched, true);
+          for (const page of touched) await putPage(this.records.get(page)!);
+          if (touched.size) {
+            this.reassemble();
+            this.onChange();
+          }
+          return;
+        }
         const result = await recheckDiagrams(this.orderedPerceptions(), this.rechecked, async (suspect) => {
           const record = this.records.get(suspect.page)!;
           const again = await rereadDiagram(
@@ -365,6 +386,9 @@ export class BookAnalysis {
         // Then single moves that still do not replay: read each again from a magnified crop.
         const moves = await recheckMoves(this.orderedPerceptions(), this.rereadMoves, async (suspect) => {
           const record = this.records.get(suspect.page)!;
+          // A clean digital SAN has already been read verbatim. Looking at
+          // its pixels again can't resolve an ambiguous branch in the notes.
+          if (record.perception.verbatim) return null;
           const again = await rereadMove(pdfjsSource(this.pdf, suspect.page), record.prepared, record.perception.items[suspect.index]!, suspect, { apiKey });
           // Recorded only once the call has succeeded (or found nothing to crop, which will not change).
           touched.add(suspect.page);
@@ -391,6 +415,7 @@ export class BookAnalysis {
           // read it once more, and if the new reading is kept, give it its own second looks.
           const whole = await recheckPages(this.orderedPerceptions(), this.rereadPages, async (page) => {
             const record = this.records.get(page)!;
+            if (record.perception.verbatim && !this.linksByPage.get(page)?.some((l) => l.kind === 'main' && l.status !== 'placed')) return null;
             const again = await rereadPageItems(pdfjsSource(this.pdf, page), record.prepared, { apiKey, reasoningEffort: 'low' });
             touched.add(page);
             record.pageReread = true;
@@ -401,7 +426,7 @@ export class BookAnalysis {
           if (whole.reread) console.debug(`Inkboard: pages read again whole ${whole.reread}, kept ${whole.improved.join(',') || 'none'}`);
           for (const page of whole.improved) {
             const record = this.records.get(page)!;
-            record.perception = { ...record.perception, items: whole.pages.find((p) => p.page === page)!.items };
+            record.perception = { ...record.perception, verbatim: undefined, items: whole.pages.find((p) => p.page === page)!.items };
             // The items are new, so what was tried on the old ones says nothing about them.
             record.rereadMoves = [];
             record.repairTried = [];
@@ -458,7 +483,7 @@ export class BookAnalysis {
 
   /** Rebuild the trees from every page read so far. Cheap, and a new page can change how its neighbours resolve. */
   private reassemble(): void {
-    this.assembly = assemble(this.orderedPerceptions());
+    this.assembly = assemble(this.orderedPerceptions(true));
     this.linksByPage = new Map();
     for (const link of this.assembly.links) {
       const list = this.linksByPage.get(link.page);
@@ -488,16 +513,18 @@ export class BookAnalysis {
   }
 
   private marks(page: number): Mark[] {
-    const record = this.records.get(page);
-    if (!record) {
-      // Not read yet, but diagrams found locally can already be outlined.
-      const title = this.settings().apiKey ? 'Diagram awaiting analysis' : 'Add an OpenRouter key to analyze this diagram';
-      return (this.prepared.get(page)?.diagrams ?? []).map((d) => ({ kind: 'diagram', box: d.box, title }));
-    }
-    const byId = new Map(record.prepared.tokens.map((t) => [t.id, t]));
-    const marks: Mark[] = [];
+    const prepared = this.records.get(page)?.prepared ?? this.prepared.get(page);
+    const perception = this.perception(page);
+    if (!prepared) return [];
+    // A partial local preview can already have clickable moves beside
+    // an unread diagram. Keep the outline for that diagram too.
+    const title = this.settings().apiKey ? 'Diagram awaiting analysis' : 'Add an OpenRouter key to analyze this diagram';
+    const marks: Mark[] = prepared.diagrams.filter((d) => !perception?.diagrams.some((r) => r.id === d.id))
+      .map((d) => ({ kind: 'diagram', box: d.box, title }));
+    if (!perception) return marks;
+    const byId = new Map(prepared.tokens.map((t) => [t.id, t]));
     for (const link of this.linksByPage.get(page) ?? []) {
-      const item = record.perception.items[link.index]!;
+      const item = perception.items[link.index]!;
       if (item.k === 'game') continue;
       const tokens = item.t.map((id) => byId.get(id)).filter((t): t is Token => t !== undefined);
       const ref: MarkRef = { page, index: link.index };
@@ -512,6 +539,7 @@ export class BookAnalysis {
       case 'placed':
         return lineTo(this.assembly, link.node!);
       case 'repaired':
+        if (link.reason) return `${lineTo(this.assembly, link.node!)}\n(${link.reason})`;
         return `${lineTo(this.assembly, link.node!)}\n(printed move read as "${text}"; corrected to the only legal reading)`;
       case 'plan':
         return link.plan?.arrows.length ? `Idea: ${text}` : `Idea: ${text} (could not be placed on the board)`;
@@ -540,7 +568,7 @@ export class BookAnalysis {
       case 'reading':
         return { text: 'Reading moves…', tone: 'busy' };
       case 'no-key':
-        return null;
+        return { text: 'Add key to finish this page', tone: 'ok', clickable: true };
       case 'error':
         return { text: 'Could not read this page. Retry', tone: 'error', title: state.message, clickable: true };
       case 'done': {

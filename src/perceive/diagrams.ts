@@ -80,10 +80,36 @@ function squareBlobs(thin: Uint8Array, w: number, h: number): PixelBox[] {
     }
     const bw = x1 - x0 + 1;
     const bh = y1 - y0 + 1;
+    if (bw < minSide || bh < minSide * 0.85) continue;
     // Undo the one-pixel thickening when reporting the box.
-    if (bw >= minSide && bw <= 0.9 * w && Math.abs(bw - bh) <= 0.12 * Math.max(bw, bh)) out.push({ x0: x0 + 1, y0: y0 + 1, x1: x1 - 1, y1: y1 - 1 });
+    const box = { x0: x0 + 1, y0: y0 + 1, x1: x1 - 1, y1: y1 - 1 };
+    // A descender in the line above a board can touch its frame and
+    // extend the component into the text. Recover a solid square frame.
+    const skew = Math.abs(bw - bh) / Math.max(bw, bh);
+    const frame = skew > 0.03 && skew < 0.4 ? solidFrame(thin, w, box) : null;
+    if (frame) out.push(frame);
+    else if (bw <= 0.9 * w && skew <= 0.12) out.push(box);
   }
   return out;
+}
+
+function solidFrame(ink: Uint8Array, width: number, box: PixelBox): PixelBox | null {
+  const { x0, y0, x1, y1 } = box;
+  const side = Math.min(x1 - x0, y1 - y0);
+  const rows = new Uint32Array(y1 - y0 + 1);
+  const cols = new Uint32Array(x1 - x0 + 1);
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const bit = ink[y * width + x];
+      rows[y - y0] += bit;
+      cols[x - x0] += bit;
+    }
+  }
+  const solid = (count: number) => count >= side * 0.8;
+  const left = cols.findIndex(solid), right = cols.findLastIndex(solid);
+  const top = rows.findIndex(solid), bottom = rows.findLastIndex(solid);
+  if (Math.min(right - left, bottom - top) < side * 0.8 || Math.abs(right - left - (bottom - top)) > side * 0.02) return null;
+  return { x0: left + x0, y0: top + y0, x1: right + x0, y1: bottom + y0 };
 }
 
 const quartile = (values: number[]): number => [...values].sort((a, b) => a - b)[Math.floor(values.length / 4)]!;

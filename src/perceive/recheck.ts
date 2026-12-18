@@ -350,7 +350,7 @@ export async function recheckPages(
     if (!again) continue;
     result.reread++;
     result.cost += again.cost;
-    const candidate = result.pages.map((p) => (p.page === page ? { ...p, items: again.items } : p));
+    const candidate = result.pages.map((p) => (p.page === page ? { ...p, items: again.items, verbatim: undefined } : p));
     const candidateAssembly = assemble(candidate);
     if (replayScore(candidateAssembly) > replayScore(assembly)) {
       result.pages = candidate;
@@ -534,6 +534,7 @@ function* hypotheses(window: PagePerception[], page: number, index: number): Gen
   let left = LOOK_BACK;
   for (let w = window.findIndex((p) => p.page === page); w >= 0 && left > 0; w--) {
     const p = window[w]!;
+    if (p.verbatim) break;
     for (let i = (p.page === page ? index : p.items.length) - 1; i >= 0 && left > 0; i--) {
       const item = p.items[i]!;
       if (item.k !== 'main' && item.k !== 'var') continue;

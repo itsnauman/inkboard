@@ -36,7 +36,7 @@ const overlays = new PageOverlays(
   },
   (pageNumber) => {
     if (!analysis) return;
-    if (!settings.apiKey) openSettings();
+    if (analysis.state(pageNumber).kind === 'no-key') openSettings();
     else analysis.request([pageNumber]);
   },
 );
@@ -90,13 +90,13 @@ function showStatus(): void {
     return;
   }
   const pages = analysis.pagesAnalyzed;
-  const spent = `$${analysis.cost.toFixed(2)}`;
+  const spent = `$${analysis.cost.toFixed(analysis.cost > 0 && analysis.cost < 0.01 ? 4 : 2)}`;
   const read = analysis.crawling
     ? `Reading the whole book · ${pages} of ${reader.pageCount} pages · ${spent}`
     : pages
       ? `${pages} page${pages === 1 ? '' : 's'} read · ${spent}`
       : '';
-  const problem = flash || analysis.blocked || (!settings.apiKey ? 'No API key set' : '');
+  const problem = flash || analysis.blocked || (!settings.apiKey && !pages ? 'No API key set' : '');
   $('analysis-settings').hidden = !!settings.apiKey && !analysis.blocked;
   $('analysis-settings').textContent = settings.apiKey ? 'Check settings' : 'Add OpenRouter key';
   $('options').classList.toggle('busy', analysis.crawling);
@@ -109,7 +109,7 @@ function showStatus(): void {
   status.classList.toggle('problem', !!analysis.blocked || !!flash);
 
   const readAll = $<HTMLButtonElement>('read-all');
-  readAll.hidden = problem !== '' || (analysis.pagesLeft === 0 && !analysis.crawling);
+  readAll.hidden = !settings.apiKey || problem !== '' || (analysis.pagesLeft === 0 && !analysis.crawling);
   readAll.textContent = analysis.crawling ? 'Pause' : 'Read whole book';
 }
 
@@ -122,9 +122,9 @@ $('read-all').onclick = () => {
   if (analysis.crawling) return analysis.pauseWholeBook();
   const estimate = analysis.estimateRest();
   const left = analysis.pagesLeft;
-  $('whole-book-estimate').textContent = estimate
+  $('whole-book-estimate').textContent = estimate && estimate.total > 0
     ? `${left} pages are left to read. The pages read so far cost about ${(estimate.perPage * 100).toFixed(1)} cents each, so the rest would come to roughly $${estimate.total.toFixed(2)}.`
-    : `${left} pages are left to read. Too few have been read to estimate the cost for this book; the books tried so far ran at one to two cents a page.`;
+    : `${left} pages are left to read. There isn’t enough paid analysis yet to estimate the cost. Local analysis is free. Uncertain pages and diagrams may incur OpenRouter charges.`;
   options.hidePopover();
   wholeBook.returnValue = '';
   wholeBook.showModal();

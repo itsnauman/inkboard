@@ -58,7 +58,7 @@ export interface Fragment {
 
 export type LinkStatus =
   | 'placed' // move replayed legally
-  | 'repaired' // legal only after correcting one confusable character
+  | 'repaired' // corrected a confusable character or a misprinted move number
   | 'unresolved' // move could not be placed
   | 'plan' // idea move, drawn as arrows
   | 'checkpoint' // diagram equals a position already in the tree
@@ -141,6 +141,9 @@ export function confusableVariants(san: string): string[] {
   const m = san.match(/^(.*)([a-h])([1-8])([^a-h1-8]*)$/);
   const swap = m && otherFile[m[2]!];
   if (m && swap) out.push(`${m[1]}${swap}${m[3]}${m[4]}`);
+  // In scans the descender of a g is often lost. King moves are very
+  // constrained: require a unique legal correction before using it.
+  if (/^Kx?e[1-8]$/.test(san)) out.push(san.replace('e', 'g'));
   // The same in the file that says which of two pieces moved: "25.Red3" read as "25.Rcd3".
   const from = san.match(/^([KQRBN])([a-h])(x?[a-h][1-8].*)$/);
   const fromSwap = from && otherFile[from[2]!];
@@ -249,6 +252,7 @@ class Builder {
   run(pages: PagePerception[]): Assembly {
     for (const page of pages) {
       this.currentPage = page.page;
+      const offset = this.links.length;
       if (page.gapBefore) this.reset();
       page.items.forEach((item, index) => {
         const link: Link = { page: page.page, index, kind: item.k, status: 'unresolved' };
@@ -256,10 +260,32 @@ class Builder {
         if (item.k === 'game') this.onGame(page, link);
         else if (item.k === 'diagram') this.onDiagram(page, item, link);
         else if (item.k === 'plan') this.onPlan(item, link);
-        else this.onMove(item, link);
+        else this.onMove(item, link, page.items);
         if (item.k === 'main' || item.k === 'var') this.afterFailure = link.status === 'unresolved';
         else if (item.k !== 'plan') this.afterFailure = false;
       });
+      // A game introduction may mention a later move before the score
+      // begins. Link only an exact number, side and SAN in that same game.
+      const start = page.items.findIndex((item) => item.k === 'game');
+      if (start > 0 && page.page === 1) {
+        for (let i = 0; i < start; i++) {
+          const link = this.links[offset + i];
+          const item = page.items[i];
+          if (link.status !== 'unresolved' || item.k !== 'var' || !item.n || !item.s) continue;
+          for (let j = start + 1; j < page.items.length; j++) {
+            const candidate = page.items[j];
+            if (candidate.k === 'game' || candidate.k === 'diagram') break;
+            if (candidate.k !== 'main' || candidate.m !== item.m || candidate.n !== item.n || candidate.s !== item.s) continue;
+            const played = this.links[offset + j];
+            if (played.status === 'placed') {
+              link.node = played.node;
+              link.status = 'placed';
+              link.reason = undefined;
+            }
+            break;
+          }
+        }
+      }
     }
     return { nodes: this.nodes, fragments: this.fragments, links: this.links };
   }
@@ -357,13 +383,98 @@ class Builder {
 
   // --- moves ---------------------------------------------------------------------
 
-  private onMove(item: PerceivedItem, link: Link): void {
+  /**
+   * A note can omit the ellipsis or repeat the preceding number.
+   * Keep the printed SAN. Only continue the active note if the next
+   * printed number confirms the correction and all three moves replay
+   * without any other repairs.
+   */
+  private misnumbered(item: PerceivedItem, index: number, items: PerceivedItem[], usual: Attachment | null): Attachment | null {
+    if (item.k !== 'var' || !item.n || !item.s || item.p || !this.cursor || this.afterFailure ||
+      items[index - 1]?.k !== 'var' || usual?.type === 'root') return null;
+    const target = this.plyAt(this.cursor);
+    if (target === null || Math.abs(plyOf(item.n, item.s) - target) > 2 || target === plyOf(item.n, item.s)) return null;
+    const next = items[index + 1], last = items[index + 2];
+    if (next?.k !== 'var' || last?.k !== 'var' || next.d !== item.d || last.d !== item.d || next.p || last.p) return null;
+    if (!next.n || !next.s || plyOf(next.n, next.s) !== target + 1 || (last.n && !this.targetsOf(last).includes(target + 2))) return null;
+    const continues = (first: Played) => {
+      const second = tryMove(first.fen, cleanSan(next.m));
+      return second && tryMove(second.fen, cleanSan(last.m));
+    };
+    if (usual && continues(usual.played)) return null;
+    const played = tryMove(this.cursor.fen, cleanSan(item.m));
+    return played && continues(played) ? { type: 'node', parent: this.cursor, played, target } : null;
+  }
+
+  /**
+   * A long digression can leave the line an author returns to several
+   * branches back. Where the move number fixes a ply, compare the following
+   * printed replies at that ply. Switch only for a unique longer legal run,
+   * never on a single move that happens to fit.
+   */
+  private resumeVariation(item: PerceivedItem, index: number, items: PerceivedItem[], usual: Attachment | null): Attachment | null {
+    if (!this.frag || this.frag.rootPly === null || !item.n || !item.s || item.k !== 'var' || item.p || usual?.type === 'root') return usual;
+    // Closing a bracket explicitly restores the outer line. Respect it
+    // whenever legal. For nested notes printed at the same italic depth,
+    // require at least four legal plies to override a failed return.
+    const closed = index > 0 && items[index - 1].d > item.d;
+    if (closed && usual) return usual;
+    const target = plyOf(item.n, item.s);
+    // A threat is a move one ply ahead of the current position. Let
+    // asThreat and fromThreat handle it before searching unrelated lines.
+    if (!usual && this.cursor && target === this.plyAt(this.cursor)! + 1) return usual;
+    const depth = target - this.frag.rootPly;
+    const line: string[] = [];
+    for (let i = index; i < items.length && line.length < 8; i++) {
+      const move = items[i];
+      if (move.d !== item.d || move.k !== 'var' || move.p || (move.n && !this.targetsOf(move).includes(target + line.length))) break;
+      line.push(cleanSan(move.m));
+    }
+    if (line.length < 2) return usual;
+    const candidates: TreeNode[] = [];
+    for (let i = this.nodes.length - 1; i >= this.frag.root && i >= this.nodes.length - 80; i--) {
+      const n = this.nodes[i];
+      if (n.fragment === this.frag.id && n.depth === depth && n !== usual?.parent && n.san !== '--') candidates.push(n);
+    }
+    if (!candidates.length) return usual;
+    const length = (first: Played) => {
+      let played = first;
+      for (let i = 1; i < line.length; i++) {
+        const next = tryMove(played.fen, line[i]);
+        if (!next) return i;
+        played = next;
+      }
+      return line.length;
+    };
+    const original = usual ? length(usual.played) : 0;
+    if (original === line.length) return usual;
+    let best = Math.max(closed ? 3 : 1, original);
+    let selected = usual;
+    for (const parent of candidates) {
+      const played = tryMove(parent.fen, line[0]);
+      if (!played) continue;
+      const count = length(played);
+      if (count > best) {
+        best = count;
+        selected = { type: 'node', parent, played, target };
+      } else if (count === best) selected = usual;
+    }
+    return selected;
+  }
+
+  private onMove(item: PerceivedItem, link: Link, items?: PerceivedItem[]): void {
     this.enterDepth(item.d);
     if (this.holdWithNote(item, link)) return;
     const san = cleanSan(item.m);
     const spec: MoveSpec = { san, printed: item.p ? parseDescriptive(item.p) : null };
 
-    const exact = this.findAttachment(spec, item, true);
+    const usual = this.findAttachment(spec, item, true);
+    const exact = items ? this.resumeVariation(item, link.index, items, usual) : usual;
+    const corrected = items && this.misnumbered(item, link.index, items, exact);
+    if (corrected) {
+      link.reason = 'Move number corrected from the following replies';
+      return this.commit(corrected, item, link, 'repaired');
+    }
     // "1.Nf3" right after a diagram that fitted nothing, and legal only as another first move of the
     // game before: a new game whose heading was missed, with the diagram showing a position from it.
     if (exact && this.newGameAfterDiagram(exact, item)) {

@@ -3,7 +3,7 @@
 
 import type { PerceivedItem, Side, Token } from './types.ts';
 
-export const PAGE_PROMPT_VERSION = 'p6';
+export const PAGE_PROMPT_VERSION = 'p8';
 export const MOVE_PROMPT_VERSION = 'm2';
 export const DIAGRAM_PROMPT_VERSION = 'd6';
 
@@ -16,12 +16,15 @@ You are given:
 1. The page's words as numbered tokens ("id|text"), one printed line per line. They come from a PDF text layer or OCR and are OFTEN WRONG for chess notation: piece symbols become junk, "1" becomes "l", "b" becomes "h". Use tokens only to say WHERE something is. A token like "[DIAGRAM D1]" stands for a board diagram at that place on the page.
 2. An image of the page. The image is the truth. Read every move from the image.
 
+Transcription only. Do not reconstruct positions or calculate moves. In tabular scores, read across each row (white then black), even if the token numbers are out of order.
+
 ## items
+One object per HALF-MOVE. Never combine a white and black move in one m. Never include move numbers or prose in m. For example, "12|2 13|Nf3 14|Nc6" gives two items with (t=[12,13], m="Nf3", n=2, s="w") and (t=[14], m="Nc6", n=0, s="-"). Include every alternative, even in lists such as "1...c5, 1...e6, and 1...c6". The last token in t must be the word showing the actual move, not just its number.
 List, in reading order (finish one column before starting the next), every chess move on the page, with a marker for each diagram and for each place a new game starts. Fields:
 
 - t: ids of the tokens that print this move, including its move number and dots, so "13...Qf7" may be several tokens. For an unnumbered move, just the move's own token(s).
 - m: the move in English algebraic notation.
-  - Pieces K Q R B N; no letter for pawns. Convert figurine symbols, other languages' piece letters, and descriptive notation. Look closely at small figurines: knight and bishop symbols are easily confused.
+  - Pieces K Q R B N; no letter for pawns. Convert figurine symbols and other languages' letters. EXCEPTION: for old descriptive notation, copy the descriptive move into BOTH m and p, e.g. m="KR-B1", p="KR-B1". Never convert these to algebraic. Software handles the conversion. Look closely at small figurines: knight and bishop symbols are easily confused.
   - Captures with "x" (exd5, Nxe4). Castling "O-O" and "O-O-O". Promotion "e8=Q". Leave out check and mate signs ("+", "#") and "!" and "?".
   - Keep disambiguation as printed (Rfe1, Nbd7).
   - A manoeuvre printed as a route stays a route: "Ra1-b1-b7", "Bf1-c4", "c4-c5".
@@ -216,12 +219,15 @@ export function formatTokens(tokens: Token[]): string {
       lineMid = mid;
       lineHeight = height;
     }
-    line.push(`${t.id}|${t.text}`);
+    line.push(`${t.id}|${t.text}${t.figurine ? '{' + t.figurine + '}' : ''}`);
   }
   if (line.length) lines.push(line.join(' '));
   return lines.join('\n');
 }
 
 export function pageUserText(tokens: Token[]): string {
-  return `Tokens for this page:\n${formatTokens(tokens)}\n\nThe page image follows. Return the JSON reading of this page.`;
+  const hint = tokens.some((t) => t.figurine)
+    ? 'A suffix like {N} or {B} marks the piece symbol detected in that token. Use it to locate the move even if the OCR is garbled. Include moves inside parentheses, even when followed by the same line in a different order. Include threats and manoeuvres too.\n'
+    : '';
+  return `${hint}Tokens for this page:\n${formatTokens(tokens)}\n\nThe page image follows. Return the JSON reading of this page.`;
 }
