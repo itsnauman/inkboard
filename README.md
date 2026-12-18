@@ -1,6 +1,15 @@
 <p align="center"><img src="public/icons/icon-128.png" width="72" alt=""></p>
 
 <h1 align="center">Inkboard</h1>
+<p align="center">
+  <a href="docs/media/inkboard.mp4">
+    <img src="docs/media/inkboard.webp" width="960" alt="Inkboard opens a PDF diagram and follows the queen trade in the notes, revealing White’s doubled c-pawns and Black’s open b-file.">
+  </a>
+</p>
+<p align="center">
+  <a href="docs/media/inkboard.mp4">Watch the demo in 1080p (36 seconds, MP4)</a><br>
+  <em>Svidler–Hracek, 2011 · Practical Chess, Month 09, Game 01, pages 2–3</em>
+</p>
 
 <p align="center">Inkboard is a Chrome extension for reading chess books. Click a move or diagram in a PDF<br>to see the position on a board beside the page or floating over it. Play your own moves and see what Stockfish thinks.</p>
 
