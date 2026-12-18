@@ -4,7 +4,7 @@
 // key, whole-book reading, and the scanned sample opened from a file.
 //
 //   npm run e2e                                   (builds first)
-//   SCREENSHOTS=docs/screenshots npm run e2e      (also saves the README screenshots)
+//   SCREENSHOTS=harness/out/screenshots npm run e2e  (saves the Capablanca test screenshots)
 //
 // The books are the public-domain samples in tests/fixtures/books. It makes real
 // model calls (a dozen pages, roughly 10-20 cents) with OPEN_ROUTER_KEY from .env.

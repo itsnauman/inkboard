@@ -4,31 +4,45 @@
 
 <p align="center">A Chrome extension for reading chess books. Click any move or diagram in a PDF<br>and the position opens on a floating board, with Stockfish beside it.</p>
 
-![A page of Capablanca's Chess Fundamentals in the Inkboard reader, with its moves highlighted and the position after 17...Rfc8 on the floating board](docs/screenshots/board.png)
+![Inkboard showing the Scotch Game after 5.Nxc6, with the selected move highlighted in the PDF and Stockfish beside the page](docs/screenshots/svidler-hracek.png)
 
-Chess books make you hold long variations in your head, or set up a board for every
-note. Inkboard reads each page, figures out which words are moves and what each diagram
-shows, and replays it all with the rules of chess. Click a move and the board jumps to
-that position. From there you can step through the line, try your own moves, or see what
-Stockfish thinks.
+*Svidler–Hracek, 2011 · Practical Chess, Month 09, Game 01, page 1*
 
-It handles scanned books as well as typeset ones, and reads algebraic, figurine and old
-descriptive notation ("P—K 4", "Kt × B").
+Click **5.Nxc6** in the Scotch Game above and the board jumps to the knight capture.
+Press **→** to see Black recapture with **5...bxc6**, or click **5.Nc3** in the
+notes to follow the quieter alternative. The highlight tracks your place in the PDF.
 
-## Features
+## Try a different reply
 
-- Moves in the main line and in nested notes are clickable, and so are diagrams. Idea
-  moves like "intending Ra1-b1-b7" show up as arrows.
-- The arrow keys step through the line, and the highlight on the page follows along.
-- Drag a piece to try your own move. **Book** or `Esc` takes you back to the book line.
-- Stockfish runs locally and shows an evaluation bar and its best line.
-- Pages without a text layer are read with OCR, in the browser.
-- A move only goes on the board if it's legal. When Inkboard can't place a move, it gets
-  a dashed underline, and hovering it tells you why.
+In *Bartels–Carlsen* (2000), Carlsen played **5...Na5**. What happens if Black
+takes the pawn with **5...Nxd5** instead? Click **7.Qf3+** in the notes to see
+the position after **6.Nxf7 Kxf7 7.Qf3+**.
 
-| Trying your own moves | A scanned page, read by OCR |
-|---|---|
-| ![Playing 18...h6 on the board instead of the book move](docs/screenshots/exploring.png) | ![A scanned page of pawn endings with its moves highlighted](docs/screenshots/scan.png) |
+![Inkboard in dark mode with 7.Qf3+ selected in the notes, 7...Ke8 in orange on the move strip, and a Stockfish arrow from c4 to d5](docs/screenshots/bartels-carlsen.png)
+
+*Bartels–Carlsen, 2000 · Practical Chess, Month 11, Game 01, page 1*
+
+The notes continue with **7...Ke6**. Here we dragged the king back to **e8**
+instead. Inkboard marks our move in orange, and Stockfish suggests **8.Bxd5**.
+Click **Book** or press **Esc** to return to the notes.
+
+## Open a book
+
+![Inkboard Library with the Open PDF button and an interactive Scandinavian Defense example](docs/screenshots/library.png)
+
+Before you open your first PDF, try the Scandinavian Defense in the Library.
+Click **Open PDF** or drop a file anywhere in the reader. The Library lists
+recent books and remembers the last page you read in each one.
+
+- Click a move or diagram to open the board. Drag its title bar to move it or
+  resize it from the bottom corner.
+- Use **←** and **→** to step through a line. Toggle **Engine** or press **E**
+  for a local Stockfish evaluation and suggested continuation.
+- Open **Reader options** (•••) to check page analysis, read the whole book,
+  or restore the original PDF colors in dark mode.
+- Inkboard reads algebraic, figurine and old descriptive notation ("P—K 4",
+  "Kt × B"). It uses in-browser OCR for scanned pages. Hover over a dashed
+  underline to see why Inkboard couldn't place a move.
 
 ## Install
 
@@ -46,7 +60,7 @@ npm run build
 2. Open a chess PDF in a tab and click the Inkboard toolbar button, or right-click the
    page and choose **Open in Inkboard**. You can also open the reader and drop a file on it.
 3. Paste an [OpenRouter](https://openrouter.ai) API key in the reader's **Settings**.
-   Inkboard sends each page to a vision model once, then keeps the reading on your machine.
+   Inkboard sends pages to a vision model for analysis and saves the results locally.
 
 If the PDF is on your disk (a `file://` tab), turn on **Allow access to file URLs** on the
 extension's details page, or drop the file on the reader instead.
