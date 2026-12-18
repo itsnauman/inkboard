@@ -16,6 +16,9 @@
   --surface: #ffffff;
   --ground: #f7f9fa;
   --canvas: #e9eef0;
+  --scrollbar: #c6c8cc;
+  --paper: #fffefb;
+  --print: #2b2a27;
   --ink: #1f3038;
   --ink-2: #5d6b72;
   --ink-3: #8a979d;
@@ -27,7 +30,7 @@
   --accent: #0d7480;
   --accent-hover: #0a606a;
   --accent-ink: #ffffff;
-  --accent-soft: rgb(13 116 128 / 0.14);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --idea: #b4541a;
   --idea-soft: rgb(180 84 26 / 0.12);
   --warn: #8a5300;
@@ -43,11 +46,39 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* The reader is a light page whatever the system theme. PDF.js's stylesheet opts the
-   root into both schemes, which turns form controls white-on-white under a dark
-   system theme, so this has to out-rank it. */
+/* Keep native controls and scrollbars in sync with the reader over PDF.js defaults. */
 html:root {
-  color-scheme: only light;
+  color-scheme: light dark;
+  accent-color: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #202c33;
+    --ground: #162127;
+    --canvas: #0e161b;
+    --scrollbar: #526670;
+    --paper: #1b2429;
+    --print: #e6e9ea;
+    --ink: #edf3f5;
+    --ink-2: #b8c7ce;
+    --ink-3: #96aab4;
+    --line: #35464f;
+    --line-strong: #526670;
+    --hover: #2c3d46;
+    --press: #384d58;
+
+    --accent: #6ed8df;
+    --accent-hover: #96e6eb;
+    --accent-ink: #0b282c;
+    --accent-soft: rgb(110 216 223 / 0.16);
+    --idea: #ffac72;
+    --idea-soft: rgb(255 172 114 / 0.16);
+    --warn: #ffce85;
+    --warn-soft: #403323;
+    --error: #ffa49e;
+    --error-soft: #472928;
+  }
 }
 
 [hidden] {
@@ -69,7 +100,7 @@ input {
 }
 
 ::selection {
-  background: rgb(13 116 128 / 0.22);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 :focus-visible {
@@ -179,7 +210,7 @@ input {
   transition: background-color 0.15s var(--ease), transform 0.15s var(--ease);
 }
 .tb-text:hover {
-  background: rgb(13 116 128 / 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 .tb-text:active {
   transform: scale(0.97);
@@ -262,13 +293,41 @@ body:not(.reading) #read-all {
   inset: var(--bar) 0 0 0;
   overflow: auto;
   background: var(--canvas);
-  scrollbar-color: #c6c8cc transparent;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 /* PDF.js lays pages out, scrolls to them and fits them to the window from its own page
    margin and transparent border, so those stay as they are. The shadow follows the page,
    not the border box. */
 #viewerContainer .pdfViewer .page {
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.08)) drop-shadow(0 2px 6px rgb(0 0 0 / 0.05));
+}
+
+.original-colors {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  body.reading .original-colors {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+
+  /* Filter only the rendered paper. Text selection, marks and OCR keep their own colors. */
+  body:not(:has(#original-colors:checked)) #viewerContainer .page {
+    background-color: var(--paper);
+
+    > .canvasWrapper {
+      filter: invert(90%) hue-rotate(180deg);
+    }
+
+    /* Restore White and Black on diagrams once their bounds are known. */
+    .ink-diagram {
+      backdrop-filter: hue-rotate(180deg) invert(100%) contrast(125%);
+    }
+  }
 }
 
 /* Page status, top right of each page. */
@@ -383,7 +442,7 @@ button.ink-chip:hover {
   background: var(--accent-soft);
 }
 .ink-move:hover {
-  background: rgb(13 116 128 / 0.28);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 .ink-plan {
   border-bottom: 2px dotted var(--idea);
@@ -403,7 +462,7 @@ button.ink-chip:hover {
   transition: outline-color 0.15s var(--ease);
 }
 .ink-diagram:hover {
-  outline-color: rgb(13 116 128 / 0.6);
+  outline-color: color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 /* --- buttons ------------------------------------------------------------------------- */
@@ -528,13 +587,13 @@ button.ink-chip:hover {
   height: 34px;
   margin-top: 12px;
   padding: 0 14px;
-  border-color: rgb(138 83 0 / 0.3);
+  border-color: color-mix(in srgb, var(--warn) 30%, transparent);
   background: transparent;
   color: var(--warn);
   font-size: 13px;
 }
 .notice .button:hover {
-  background: rgb(138 83 0 / 0.08);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
 }
 
 .key-nudge {
@@ -556,7 +615,7 @@ body.dragging::after {
   place-items: center;
   border: 2px dashed var(--accent);
   border-radius: 16px;
-  background: rgb(247 249 250 / 0.88);
+  background: color-mix(in srgb, var(--ground) 88%, transparent);
   color: var(--accent);
   font-size: 18px;
   font-weight: 550;
@@ -576,8 +635,8 @@ body.dragging::after {
   padding: 28px 28px 20px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: #fffefb;
-  color: #2b2a27;
+  background: var(--paper);
+  color: var(--print);
   font: 16px/1.75 Georgia, 'Times New Roman', serif;
   box-shadow: 0 1px 2px rgb(31 48 56 / 0.05);
 }
@@ -595,7 +654,7 @@ body.dragging::after {
   white-space: nowrap;
 }
 .demo-active {
-  background: rgb(13 116 128 / 0.28);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }

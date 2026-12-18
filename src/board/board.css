@@ -234,7 +234,7 @@
 }
 .ib-own.ib-current,
 .ib-own.ib-current:hover {
-  color: #fff;
+  color: var(--accent-ink, #fff);
   background: var(--idea, #b4541a);
 }
 .ib-left-behind {
@@ -322,14 +322,14 @@
 
 /* The move now on the board, marked on the page. */
 .ink-mark.ink-active {
-  background: rgb(13 116 128 / 0.3);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
   outline: 2px solid var(--accent, #0d7480);
   outline-offset: 1px;
 }
 .ink-plan.ink-active {
-  background: rgb(180 84 26 / 0.16);
+  background: color-mix(in srgb, var(--idea) 16%, transparent);
   outline-color: var(--idea, #b4541a);
 }
 .ink-diagram.ink-active {
-  background: rgb(13 116 128 / 0.06);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
