@@ -79,14 +79,9 @@ function servePdfs(): Promise<{ url: (book: string) => string; close: () => void
 }
 
 async function goToPage(page: Page, n: number): Promise<void> {
-  await page.$eval(
-    '#page-number',
-    (el, value) => {
-      (el as HTMLInputElement).value = String(value);
-      el.dispatchEvent(new Event('change'));
-    },
-    n,
-  );
+  await page.click('#page-number', { count: 3 });
+  await page.keyboard.type(String(n));
+  await page.keyboard.press('Enter');
 }
 
 /** Wait until page `n` has been read (its chip no longer says it is working). Returns the chip text and mark counts. */
@@ -122,10 +117,10 @@ async function waitForPageRead(page: Page, n: number, timeoutMs = 150_000): Prom
 async function setKey(page: Page, key: string): Promise<void> {
   await page.click('#open-settings');
   await page.waitForSelector('#settings[open]');
-  await page.$eval('#set-key', (el) => ((el as HTMLInputElement).value = ''));
+  await page.$eval('#set-key', (el) => (el as HTMLInputElement).select());
   await page.type('#set-key', key);
   await page.click('#set-save');
-  await page.waitForSelector('#settings:not([open])');
+  await page.waitForSelector('#settings[open]', { hidden: true });
 }
 
 const statusText = (page: Page) => page.$eval('#status', (el) => el.textContent ?? '');
@@ -300,8 +295,8 @@ async function main(): Promise<void> {
 
     // --- F. whole-book reading: estimate, start, pause -------------------------------------------
     await check('"Read whole book" shows a cost estimate, starts reading in the background, and pauses', async () => {
-      await page.waitForSelector('#read-all:not([hidden])', { timeout: 5000 });
       await page.click('#options');
+      await page.waitForSelector('#read-all', { visible: true, timeout: 5000 });
       await page.click('#read-all');
       await page.waitForSelector('#whole-book[open]');
       const estimate = (await page.$eval('#whole-book-estimate', (el) => el.textContent)) ?? '';
@@ -311,6 +306,7 @@ async function main(): Promise<void> {
       const before = await statusText(page);
       await sleep(12_000);
       await page.click('#options');
+      await page.waitForSelector('#read-all', { visible: true, timeout: 5000 });
       await page.click('#read-all'); // now labelled "Pause"
       await sleep(500);
       const after = await statusText(page);
@@ -324,7 +320,7 @@ async function main(): Promise<void> {
     scanned.on('pageerror', (e) => console.log(`  page error: ${e instanceof Error ? e.message : e}`));
     await scanned.goto(`chrome-extension://${extension.id}/reader.html`, { waitUntil: 'domcontentloaded' });
     await check('the shelf lists the book already opened, and a file can be opened from disk', async () => {
-      await scanned.waitForSelector('#recent-list li', { timeout: 10_000 });
+      await scanned.waitForSelector('#recent-list a', { timeout: 10_000 });
       const recent = await scanned.$$eval('#recent-list a', (els) => els.map((el) => el.textContent));
       const input = await scanned.$('#file');
       await (input as unknown as { uploadFile(file: string): Promise<void> }).uploadFile(path.resolve(BOOKS.scan!));
@@ -370,7 +366,7 @@ async function main(): Promise<void> {
       });
       const query = new URLSearchParams({ from: localPdf, failed: 'no access to local files' });
       await explain.goto(`chrome-extension://${extension.id}/reader.html?${query}`, { waitUntil: 'domcontentloaded' });
-      await explain.waitForFunction(() => !(document.querySelector('#grant') as HTMLElement).hidden, { timeout: 10_000 });
+      await explain.waitForFunction(() => document.querySelector('#grant') !== null, { timeout: 10_000 });
       const button = await explain.$eval('#grant', (el) => el.textContent);
       await explain.click('#grant');
       const settingsTab = await browser.waitForTarget((t) => t.url().startsWith('chrome://extensions/?id='), { timeout: 10_000 });

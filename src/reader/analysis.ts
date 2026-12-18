@@ -23,7 +23,7 @@ import { MOVE_REREADS_PER_PASS, recheckDiagrams, recheckMoves, recheckPages, rep
 import type { PagePerception, Token } from '../perceive/types.ts';
 import { getPages, putPage, type PageRecord } from '../store/books.ts';
 import type { Settings } from '../store/settings.ts';
-import type { Chip, Mark, PageView } from './overlay.ts';
+import type { Chip, Mark, PageView } from './overlay.tsx';
 import { pdfjsSource } from './page-source.ts';
 
 export type PageState =
@@ -581,7 +581,7 @@ export class BookAnalysis {
           : unresolved
             ? `Page read. ${unresolved} ${unresolved === 1 ? 'move' : 'moves'} could not be replayed legally and ${unresolved === 1 ? 'is' : 'are'} underlined in grey.`
             : 'Page read. Every move on it was replayed legally.';
-        return { text: unresolved ? `Page read, ${unresolved} not placed` : 'Page read', tone: 'ok', iconOnly: true, title };
+        return { text: unresolved ? `Page read, ${unresolved} not placed` : 'Page read', tone: 'ok', title };
       }
       case 'idle':
         return this.settings().autoAnalyze ? null : { text: 'Read this page', tone: 'ok', clickable: true };

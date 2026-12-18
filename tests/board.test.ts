@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { assemble } from '../src/assemble/assemble.ts';
 import { lineTo } from '../src/assemble/line.ts';
-import { legalMoves, nearestRef, ownTexts, play, shown, step, viewFor, type ExploreView, type View } from '../src/board/session.ts';
+import { legalMoves, nearestRef, ownTexts, play, shown, startingBoard, step, viewFor, type ExploreView, type View } from '../src/board/session.ts';
 import { formatScore, unplayable, whiteShare } from '../src/engine/engine.ts';
 import type { PagePerception, PerceivedItem } from '../src/perceive/types.ts';
+
+it('allows independent play and reset before any page is analyzed', () => {
+  const start = startingBoard();
+  const variation = play(play(start, 'e2', 'e4'), 'e7', 'e5');
+  expect(variation.origin).toBeNull();
+  expect(shown(variation).lastMove).toEqual(['e7', 'e5']);
+  expect(shown(step(variation, 'prev')).lastMove).toEqual(['e2', 'e4']);
+  expect(step(variation, 'book')).toBe(start);
+});
 
 const item = (k: PerceivedItem['k'], m: string, n: number | null = null, s: 'w' | 'b' | null = null): PerceivedItem => ({ t: [], n, s, m, k, d: 0 });
 

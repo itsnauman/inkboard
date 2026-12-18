@@ -1,4 +1,4 @@
-// The floating board: a small window over the page with the board, an
+// A floating or side-by-side board with an
 // evaluation bar, a one-row strip of the line being followed, and step
 // controls. It can be dragged by its title bar, resized from its corner,
 // flipped and collapsed, and it remembers where it was put. It only draws and
@@ -12,7 +12,16 @@ import '@lichess-org/chessground/assets/chessground.base.css';
 import './pieces.css';
 import { Chess } from 'chess.js';
 import { formatScore, whiteShare, type Evaluation } from '../engine/engine.ts';
-import { icon, type IconName } from '../ui/icons.ts';
+import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import { Button } from '@astryxdesign/core/Button';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
+import { IconButton } from '@astryxdesign/core/IconButton';
+import { ToggleButton } from '@astryxdesign/core/ToggleButton';
+import { Text } from '@astryxdesign/core/Text';
+import { FlipButton } from '../ui/flip-button.tsx';
+import { Minus, Plus, X, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Monitor, Undo2 } from 'lucide-react';
 import './board.css';
 import { legalMoves, ownTexts, shown, type StepTarget, type View } from './session.ts';
 
@@ -63,13 +72,16 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 
 export class BoardWindow {
   private readonly root = el('section', 'ib-window');
-  private readonly title = el('span', 'ib-title');
+  private title = '';
   private readonly boardHost = el('div', 'ib-board');
   private readonly evalFill = el('div', 'ib-eval-fill');
   private readonly strip = el('div', 'ib-strip');
   private readonly engineLine = el('div', 'ib-engine');
-  private readonly bookButton: HTMLButtonElement;
-  private readonly engineButton: HTMLButtonElement;
+  private readonly bar = el('header', 'ib-bar');
+  private readonly controls = el('footer', 'ib-controls');
+  private readonly barRoot = createRoot(this.bar);
+  private readonly controlsRoot = createRoot(this.controls);
+  private readonly stripRoot = createRoot(this.strip);
   private readonly ground: Api;
   private readonly events: BoardEvents;
   private placement: Placement;
@@ -78,29 +90,27 @@ export class BoardWindow {
   private viewShapes: DrawShape[] = [];
   private engineShape: DrawShape | null = null;
   private engineShown = false;
+  private docked = false;
+  private standalone = false;
+  private viewKind: View['kind'] = 'still';
+
+  get sideBySide(): boolean {
+    return this.docked;
+  }
+
+  setSideBySide(enabled: boolean): void {
+    this.docked = enabled;
+    document.body.classList.toggle('side-by-side', enabled);
+    this.apply();
+    this.drawControls();
+    if (this.isShowingBoard) this.ground.redrawAll();
+  }
 
   constructor(events: BoardEvents) {
     this.events = events;
     this.placement = this.restore();
 
-    const button = (glyph: IconName, tip: string, action: () => void, label = '', className = 'ib-button') => {
-      const b = el('button', className);
-      b.append(icon(glyph, label ? 16 : 18));
-      if (label) b.append(label);
-      else b.setAttribute('aria-label', tip.replace(/ \(.*\)$/, ''));
-      b.title = tip;
-      b.type = 'button';
-      b.addEventListener('click', action);
-      return b;
-    };
-
-    const bar = el('header', 'ib-bar');
-    bar.append(
-      this.title,
-      button('flip', 'Flip the board (F)', () => this.flip()),
-      button('collapse', 'Collapse (B)', () => this.toggleCollapsed()),
-      button('close', 'Close (Esc)', () => events.onClose()),
-    );
+    this.drawControls();
 
     const evalBar = el('div', 'ib-eval');
     evalBar.append(this.evalFill);
@@ -110,22 +120,9 @@ export class BoardWindow {
     const stage = el('div', 'ib-stage');
     stage.append(evalBar, frame);
 
-    this.bookButton = button('back', 'Back to the book line (Esc)', () => events.onStep('book'), 'Book', 'ib-button ib-pill ib-book');
-    this.engineButton = button('engine', 'Engine evaluation on or off (E)', () => events.onEngineToggle(), 'Engine', 'ib-button ib-pill ib-engine-toggle');
-    this.engineButton.setAttribute('aria-pressed', 'false');
-    const controls = el('div', 'ib-controls');
-    controls.append(
-      button('chevron-first', 'Start of the line (Home)', () => events.onStep('start')),
-      button('chevron-left', 'Back one move (←)', () => events.onStep('prev')),
-      button('chevron-right', 'Forward one move (→)', () => events.onStep('next')),
-      button('chevron-last', 'End of the line (End)', () => events.onStep('end')),
-      this.bookButton,
-      this.engineButton,
-    );
-
     const grip = el('div', 'ib-grip');
     grip.title = 'Drag to resize';
-    this.root.append(bar, stage, this.strip, this.engineLine, controls, grip);
+    this.root.append(this.bar, stage, this.strip, this.engineLine, this.controls, grip);
     this.root.hidden = true;
     document.body.append(this.root);
 
@@ -151,7 +148,7 @@ export class BoardWindow {
     // A handle for scripted tests on the dev server.
     if (import.meta.env.DEV) (window as unknown as { __inkboardGround: Api }).__inkboardGround = this.ground;
 
-    this.makeDraggable(bar);
+    this.makeDraggable(this.bar);
     this.makeResizable(grip);
     window.addEventListener('resize', () => this.apply());
     this.apply();
@@ -159,7 +156,7 @@ export class BoardWindow {
 
   /** On screen and not collapsed: whether there is a board for the engine to serve. */
   get isShowingBoard(): boolean {
-    return !this.root.hidden && !this.placement.collapsed;
+    return !this.root.hidden && (this.docked || !this.placement.collapsed);
   }
 
   show(view: View, title: string, orientation?: 'white' | 'black'): void {
@@ -167,11 +164,11 @@ export class BoardWindow {
     const wasHidden = this.root.hidden;
     this.root.hidden = false;
     const still = view.kind === 'still';
-    this.root.classList.toggle('ib-still', still);
-    this.root.classList.toggle('ib-exploring', view.kind === 'explore');
+    this.viewKind = view.kind;
     this.root.classList.toggle('ib-flipped', this.orientation === 'black');
-    this.title.textContent = title;
-    this.title.title = title;
+    this.standalone = !view.origin;
+    this.title = title;
+    this.drawControls();
 
     const { fen, lastMove } = shown(view);
     const turn = fen.split(' ')[1] === 'b' ? 'black' : 'white';
@@ -210,6 +207,7 @@ export class BoardWindow {
 
   toggleCollapsed(): void {
     this.placement.collapsed = !this.placement.collapsed;
+    this.drawControls();
     this.apply();
     this.save();
     if (!this.placement.collapsed) this.ground.redrawAll();
@@ -221,8 +219,6 @@ export class BoardWindow {
   /** Show whether the engine is on, and clear what it last said. */
   setEngine(on: boolean, note = ''): void {
     this.root.classList.toggle('ib-engine-on', on);
-    this.engineButton.classList.toggle('ib-pressed', on);
-    this.engineButton.setAttribute('aria-pressed', String(on));
     this.engineLine.textContent = on ? note || 'Thinking…' : '';
     this.evalFill.style.transform = 'scaleY(0.5)';
     this.engineShape = null;
@@ -230,6 +226,7 @@ export class BoardWindow {
     // The evaluation bar appearing or going changes the board's size.
     if (on !== this.engineShown) this.ground.redrawAll();
     this.engineShown = on;
+    this.drawControls();
   }
 
   showEvaluation(e: Evaluation): void {
@@ -245,35 +242,125 @@ export class BoardWindow {
     this.ground.setAutoShapes(this.engineShape ? [...this.viewShapes, this.engineShape] : this.viewShapes);
   }
 
-  // --- the strip -----------------------------------------------------------------
+  private drawControls(): void {
+    const collapsed = !this.docked && this.placement.collapsed;
+    const events = this.events;
+    this.barRoot.render(
+      <Text className="ib-title" weight="bold" maxLines={1} hasTruncateTooltip>
+        {this.title}
+      </Text>,
+    );
+    this.controlsRoot.render(
+      <>
+        {!collapsed && this.viewKind !== 'still' && (
+          <HStack gap={0} vAlign="center">
+            <IconButton
+              size="sm"
+              variant="ghost"
+              label="Start of the line (Home)"
+              icon={<Icon icon={ChevronFirst} />}
+              onClick={() => events.onStep('start')}
+            />
+            <IconButton
+              size="sm"
+              variant="ghost"
+              label="Back one move (←)"
+              icon={<Icon icon={ChevronLeft} />}
+              onClick={() => events.onStep('prev')}
+            />
+            <IconButton
+              size="sm"
+              variant="ghost"
+              label="Forward one move (→)"
+              icon={<Icon icon={ChevronRight} />}
+              onClick={() => events.onStep('next')}
+            />
+            <IconButton
+              size="sm"
+              variant="ghost"
+              label="End of the line (End)"
+              icon={<Icon icon={ChevronLast} />}
+              onClick={() => events.onStep('end')}
+            />
+
+            {this.viewKind === 'explore' && (
+              <Button
+                isIconOnly={!this.docked}
+                size="sm"
+                variant="secondary"
+                label={this.standalone ? 'Reset' : 'Book'}
+                tooltip={this.standalone ? 'Back to the starting position (Esc)' : 'Back to the book line (Esc)'}
+                icon={<Icon icon={Undo2} />}
+                onClick={() => events.onStep('book')}
+              />
+            )}
+          </HStack>
+        )}
+        <HStack gap={1} vAlign="center" wrap="wrap">
+          {!collapsed && (
+            <>
+              <FlipButton shortcut="F" onFlip={() => this.flip()} />
+              <ToggleButton
+                isIconOnly={!this.docked}
+                size="sm"
+                label="Engine"
+                tooltip="Engine evaluation on or off (E)"
+                icon={<Icon icon={Monitor} />}
+                isPressed={this.engineShown}
+                onPressedChange={() => events.onEngineToggle()}
+              />
+            </>
+          )}
+          {!this.docked && (
+            <>
+              <IconButton
+                size="sm"
+                variant="ghost"
+                label={collapsed ? 'Expand (B)' : 'Collapse (B)'}
+                icon={collapsed ? <Icon icon={Plus} /> : <Icon icon={Minus} />}
+                onClick={() => this.toggleCollapsed()}
+              />
+              <IconButton
+                size="sm"
+                variant="ghost"
+                label="Close (Esc)"
+                icon={<Icon icon={X} />}
+                onClick={() => events.onClose()}
+              />
+            </>
+          )}
+        </HStack>
+      </>,
+    );
+  }
 
   private drawStrip(view: View): void {
-    const move = (text: string, className: string, to: StepTarget) => {
-      const b = el('button', className, text);
-      b.type = 'button';
-      b.addEventListener('click', () => this.events.onStep(to));
-      return b;
-    };
     const base = view.kind === 'explore' ? view.base : view;
     const exploring = view.kind === 'explore';
-    const children: HTMLElement[] = [];
-
-    if (base.kind === 'still') {
-      children.push(el('span', 'ib-caption', base.caption));
-    } else {
-      // While exploring, only the book moves up to the point of departure are relevant.
-      const upTo = exploring ? base.index : base.line.length - 1;
-      for (let i = 0; i <= upTo; i++) {
-        const current = !exploring && i === base.index;
-        children.push(move(base.text[i]!, `ib-move${current ? ' ib-current' : ''}${exploring ? ' ib-left-behind' : ''}`, { book: i }));
-      }
-    }
-    if (view.kind === 'explore') {
-      ownTexts(view).forEach((text, i) => {
-        children.push(move(text, `ib-move ib-own${i === view.index ? ' ib-current' : ''}`, { own: i }));
-      });
-    }
-    this.strip.replaceChildren(...children);
+    const move = (text: string, index: number, own: boolean, current: boolean) => (
+      <Button
+        key={(own ? 'own' : 'book') + index}
+        label={text}
+        size="sm"
+        variant={current ? 'primary' : 'ghost'}
+        className={`ib-move${current ? ' ib-current' : ''}${own ? ' ib-own' : ''}`}
+        aria-current={current ? 'step' : undefined}
+        onClick={() => this.events.onStep(own ? { own: index } : { book: index })}
+      />
+    );
+    // Commit the strip before measuring the active move for scrolling.
+    flushSync(() =>
+      this.stripRoot.render(
+        <>
+          {base.kind === 'still'
+            ? (!exploring || base.origin) && <Text color="secondary">{base.caption}</Text>
+            : base.text
+                .slice(0, exploring ? base.index + 1 : base.line.length)
+                .map((text, i) => move(text, i, false, !exploring && i === base.index))}
+          {view.kind === 'explore' && ownTexts(view).map((text, i) => move(text, i, true, i === view.index))}
+        </>,
+      ),
+    );
     const current = this.strip.querySelector<HTMLElement>('.ib-current');
     // Keep the current move in sight without touching the page's own scrolling.
     this.strip.scrollLeft = current ? current.offsetLeft - this.strip.clientWidth / 2 + current.offsetWidth / 2 : 0;
@@ -296,6 +383,11 @@ export class BoardWindow {
 
   /** Put the window where `placement` says, kept on screen. */
   private apply(): void {
+    if (this.docked) {
+      this.root.style.left = this.root.style.top = this.root.style.width = '';
+      this.root.classList.remove('ib-collapsed');
+      return;
+    }
     const p = this.placement;
     p.width = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, p.width, window.innerWidth - 16));
     p.x = Math.max(8, Math.min(window.innerWidth - p.width - 8, p.x));
@@ -308,7 +400,7 @@ export class BoardWindow {
 
   private makeDraggable(handle: HTMLElement): void {
     handle.addEventListener('pointerdown', (down) => {
-      if ((down.target as HTMLElement).closest('button')) return;
+      if (this.docked || (down.target as HTMLElement).closest('button')) return;
       const startX = down.clientX - this.placement.x;
       const startY = down.clientY - this.placement.y;
       capture(handle, down.pointerId);

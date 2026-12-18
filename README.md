@@ -2,7 +2,7 @@
 
 <h1 align="center">Inkboard</h1>
 
-<p align="center">A Chrome extension for reading chess books. Click any move or diagram in a PDF<br>and the position opens on a floating board, with Stockfish beside it.</p>
+<p align="center">A Chrome extension for reading chess books. Click any move or diagram in a PDF<br>and the position opens on a floating or side-by-side board, with Stockfish beside it.</p>
 
 ![Inkboard showing the Scotch Game after 5.Nxc6, with the selected move highlighted in the PDF and Stockfish beside the page](docs/screenshots/svidler-hracek.png)
 
@@ -34,8 +34,11 @@ Before you open your first PDF, try the Scandinavian Defense in the Library.
 Click **Open PDF** or drop a file anywhere in the reader. The Library lists
 recent books and remembers the last page you read in each one.
 
-- Click a move or diagram to open the board. Drag its title bar to move it or
-  resize it from the bottom corner.
+- Choose **Settings → Board layout → Side by side** to keep the analysis board
+  on the right while you scroll the PDF on the left. Play moves from the starting
+  position or select a move or diagram in the book.
+- In **Floating** mode, click a move or diagram to open the board. Drag its title
+  bar to move it or resize it from the bottom corner.
 - Use **←** and **→** to step through a line. Toggle **Engine** or press **E**
   for a local Stockfish evaluation and suggested continuation.
 - Open **Reader options** (•••) to check page analysis, read the whole book,
@@ -74,7 +77,7 @@ The board is [chessground](https://github.com/lichess-org/chessground) (GPL-3.0)
 [Stockfish](https://stockfishchess.org) (GPL-3.0). [PDF.js](https://mozilla.github.io/pdf.js/) renders the pages and
 [Tesseract.js](https://github.com/naptha/tesseract.js) does the OCR (both Apache-2.0). Inkboard also uses
 [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause),
-[Lucide](https://lucide.dev) icons (ISC), and the Montserrat font (OFL-1.1).
+[Astryx](https://astryx.atmeta.com/) with its Neutral theme (MIT), [Lucide](https://lucide.dev) icons (ISC), and the Figtree font (OFL-1.1).
 
 The sample pages in `tests/fixtures/books` come from J. R. Capablanca's *Chess
 Fundamentals* (1921), which is in the public domain.

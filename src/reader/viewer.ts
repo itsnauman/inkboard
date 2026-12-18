@@ -50,6 +50,15 @@ export class Reader {
     });
     this.linkService.setViewer(this.viewer);
 
+    // The board can change the available page width without resizing the browser.
+    let width = container.clientWidth;
+    new ResizeObserver(() => {
+      const next = container.clientWidth;
+      if (next === width) return;
+      width = next;
+      if (width && this.viewer.pagesCount && this.fitMode) this.setFit(this.fitMode);
+    }).observe(container);
+
     // Fires for the first render of a page and again after every zoom or re-render.
     this.eventBus.on('pagerendered', (e: { source: { div: HTMLElement }; pageNumber: number }) => {
       events.onPageRendered(e.source.div, e.pageNumber);

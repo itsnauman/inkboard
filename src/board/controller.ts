@@ -7,9 +7,9 @@
 import type { Assembly, ItemRef } from '../assemble/assemble.ts';
 import { Engine, unplayable, type Evaluation } from '../engine/engine.ts';
 import type { BookAnalysis, MarkRef } from '../reader/analysis.ts';
-import type { PageOverlays } from '../reader/overlay.ts';
-import { nearestRef, play, shown, step, viewFor, type LineView, type StepTarget, type StillView, type View } from './session.ts';
-import { BoardWindow } from './window.ts';
+import type { PageOverlays } from '../reader/overlay.tsx';
+import { nearestRef, play, shown, startingBoard, step, viewFor, type LineView, type StepTarget, type StillView, type View } from './session.ts';
+import { BoardWindow } from './window.tsx';
 
 export interface BoardHost {
   analysis(): BookAnalysis | null;
@@ -45,6 +45,18 @@ export class BoardController {
     this.engine = new Engine((evaluation) => this.onEvaluation(evaluation));
   }
 
+  setSideBySide(enabled: boolean): void {
+    this.window.setSideBySide(enabled);
+    if (enabled && !this.view) this.resetBoard();
+    else if (!enabled && this.view?.kind === 'still' && !this.view.origin) this.close();
+    else if (this.view) this.evaluate();
+  }
+
+  private resetBoard(): void {
+    this.view = startingBoard();
+    this.render('white', false);
+  }
+
   /** Show the position for the highlight that was clicked. */
   open(ref: MarkRef): void {
     const view = this.build(ref);
@@ -76,9 +88,10 @@ export class BoardController {
     if (!this.view || tree === this.tree) return;
     const previous = this.view;
     const old = previous.kind === 'explore' ? previous.base : previous;
+    if (!old.origin) return;
     const at = this.activeRef(old);
     const rebuilt = this.build(old.origin);
-    if (!rebuilt) return this.close();
+    if (!rebuilt) return this.window.sideBySide ? this.resetBoard() : this.close();
 
     let base: LineView | StillView = rebuilt;
     if (rebuilt.kind === 'line' && old.kind === 'line') {
@@ -113,6 +126,7 @@ export class BoardController {
         return true;
       case 'b':
       case 'B':
+        if (this.window.sideBySide) return false;
         this.window.toggleCollapsed();
         return true;
       case 'e':
@@ -122,6 +136,7 @@ export class BoardController {
       case 'Escape':
         // First back to the book, then away.
         if (this.view.kind === 'explore') this.step('book');
+        else if (this.window.sideBySide) this.resetBoard();
         else this.close();
         return true;
       default:
@@ -206,8 +221,8 @@ export class BoardController {
   }
 
   private title(view: View): string {
-    if (view.kind === 'explore') return `Your moves · from ${this.title(view.base)}`;
-    if (view.kind === 'still') return `${view.caption} · page ${view.origin.page}`;
+    if (view.kind === 'explore') return view.origin ? `Your moves · from ${this.title(view.base)}` : 'Your moves';
+    if (view.kind === 'still') return view.origin ? `${view.caption} · page ${view.origin.page}` : 'Analysis board';
     const fragment = this.host.analysis()?.tree.fragments[view.fragment];
     if (!fragment) return '';
     return fragment.origin === 'start' ? `Game from page ${fragment.page}` : `Position from page ${fragment.page}`;

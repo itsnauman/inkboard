@@ -5,11 +5,11 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--surface, #fff);
-  color: var(--ink, #1d1d1f);
-  border-radius: 9px;
-  box-shadow: 0 8px 32px rgb(0 0 0 / 0.22);
-  font: 13px/1.35 var(--font, system-ui, sans-serif);
+  background: var(--color-background-surface);
+  color: var(--color-text-primary);
+  border-radius: var(--radius-container);
+  box-shadow: var(--shadow-high);
+  font: 13px/1.35 var(--font-family-body);
   user-select: none;
 }
 
@@ -20,7 +20,7 @@
   height: 42px;
   box-sizing: border-box;
   padding: 0 6px 0 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--color-border);
   cursor: grab;
   touch-action: none;
 }
@@ -32,34 +32,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink, #1f3038);
+  color: var(--color-text-primary);
   font-size: 13px;
   font-weight: 700;
-}
-
-.ib-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius, 8px);
-  background: transparent;
-  color: var(--ink-2, #5d6b72);
-  font: inherit;
-  cursor: pointer;
-  transition: background-color 0.15s var(--ease, ease-out), color 0.15s var(--ease, ease-out);
-}
-.ib-button:hover {
-  background: var(--hover, #eef2f4);
-  color: var(--ink, #1f3038);
-}
-.ib-button:active {
-  background: var(--press, #e2e8eb);
-  transform: scale(0.96);
 }
 
 /* The evaluation bar and the framed board, side by side. The bar takes no room while the engine is off. */
@@ -98,7 +73,7 @@
   background: #f2efdf;
   transform: scaleY(0.5);
   transform-origin: bottom;
-  transition: transform 0.4s var(--ease, ease-out);
+  transition: transform 0.4s ease-out;
 }
 .ib-flipped .ib-eval-fill {
   transform-origin: top;
@@ -109,9 +84,13 @@
   flex: 1;
   min-width: 0;
   padding: clamp(10px, 2.15%, 22px);
-  background: url('./wood.svg') center / cover, #772c23;
+  background:
+    url('./wood.svg') center / cover,
+    #772c23;
   background-blend-mode: hard-light;
-  box-shadow: inset 0 0 0 1px #512017, inset 0 1px 5px #401714;
+  box-shadow:
+    inset 0 0 0 1px #512017,
+    inset 0 1px 5px #401714;
   container-type: inline-size;
 }
 .ib-board.cg-wrap {
@@ -169,7 +148,7 @@
 /* Coordinates in the frame: ranks down the left edge, files along the bottom. */
 .ib-board.cg-wrap coords {
   color: #ffe6ae;
-  font: 650 clamp(8px, 1.65cqw, 13px)/1 var(--font);
+  font: 650 clamp(8px, 1.65cqw, 13px)/1 var(--font-family-body);
   opacity: 1;
 }
 .ib-board.cg-wrap coords.ranks {
@@ -204,91 +183,37 @@
 .ib-strip::-webkit-scrollbar {
   display: none;
 }
+
 .ib-move {
   flex: none;
-  padding: 2px 7px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink, #1f3038);
-  font: 650 13px/1.6 var(--font);
-  cursor: pointer;
-  transition: background-color 0.12s var(--ease, ease-out);
 }
-.ib-move:hover {
-  background: var(--hover, #eef2f4);
+.ib-own:not(.ib-current) {
+  color: var(--color-text-orange);
 }
-.ib-current,
-.ib-current:hover {
-  color: var(--accent-ink, #fff);
-  background: var(--accent, #205cc7);
-}
-.ib-caption {
-  padding: 2px 6px;
-  color: var(--ink-2, #5d6b72);
-}
-/* The reader's own moves, and the book moves they branched away from. */
-.ib-own {
-  color: var(--idea, #b4541a);
-}
-.ib-own.ib-current,
-.ib-own.ib-current:hover {
-  color: var(--accent-ink, #fff);
-  background: var(--idea, #b4541a);
-}
-.ib-left-behind {
-  color: var(--ink-3, #8a979d);
-}
-
 .ib-engine {
   min-height: 18px;
   padding: 2px 14px 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-2, #5d6b72);
-  font: 550 12px/1.5 var(--font);
+  color: var(--color-text-secondary);
+  font: 550 12px/1.5 var(--font-family-body);
 }
 .ib-window:not(.ib-engine-on) .ib-engine {
   display: none;
 }
 .ib-score {
-  color: var(--ink, #1f3038);
+  color: var(--color-text-primary);
   font-weight: 500;
 }
 
 .ib-controls {
   display: flex;
   align-items: center;
-  gap: 2px;
+  justify-content: space-between;
+  gap: var(--spacing-1);
   flex-wrap: wrap;
-  padding: 6px 8px 10px;
-}
-.ib-pill {
-  height: 30px;
-  padding: 0 7px;
-  border: 1px solid var(--line-strong, #c8d2d7);
-  font-size: 12px;
-  font-weight: 700;
-}
-.ib-controls .ib-engine-toggle {
-  margin-left: auto;
-}
-.ib-controls .ib-engine-toggle.ib-pressed {
-  border-color: transparent;
-  color: var(--accent, #205cc7);
-  background: var(--accent-soft, rgb(37 99 217 / 0.14));
-}
-/* "Book" only means something while the reader is off the book line. */
-.ib-controls .ib-book {
-  display: none;
-  margin-left: 6px;
-  border-color: transparent;
-  color: var(--idea, #b4541a);
-  background: var(--idea-soft, rgb(180 84 26 / 0.12));
-}
-.ib-exploring .ib-controls .ib-book {
-  display: inline-flex;
+  padding: var(--spacing-2) var(--spacing-3);
 }
 
 .ib-grip {
@@ -299,37 +224,77 @@
   height: 16px;
   cursor: nwse-resize;
   touch-action: none;
-  background: linear-gradient(135deg, transparent 55%, #bcc7cc 55% 62%, transparent 62% 72%, #bcc7cc 72% 79%, transparent 79%);
+  background: linear-gradient(
+    135deg,
+    transparent 55%,
+    var(--color-border-control) 55% 62%,
+    transparent 62% 72%,
+    var(--color-border-control) 72% 79%,
+    transparent 79%
+  );
 }
 
-/* A single position has no line to step along, but the engine switch stays. */
-.ib-still:not(.ib-exploring) .ib-controls .ib-button:not(.ib-engine-toggle) {
-  display: none;
-}
-
-/* Collapsed: just the title bar, as a pill. */
-.ib-collapsed > :not(.ib-bar) {
+/* Keep Expand and Close beside the draggable title when collapsed. */
+.ib-collapsed > :not(.ib-bar, .ib-controls) {
   display: none;
 }
 .ib-collapsed {
+  flex-direction: row;
+  align-items: center;
   width: auto !important;
   max-width: 280px;
 }
+.ib-collapsed .ib-controls {
+  flex: none;
+  padding: var(--spacing-1);
+}
 .ib-collapsed .ib-bar {
-  margin-bottom: 0;
+  min-width: 0;
   border-bottom: 0;
 }
 
 /* The move now on the board, marked on the page. */
 .ink-mark.ink-active {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
-  outline: 2px solid var(--accent, #205cc7);
+  background: color-mix(in srgb, var(--color-text-blue) 30%, transparent);
+  outline: 2px solid var(--color-text-blue);
   outline-offset: 1px;
 }
 .ink-plan.ink-active {
-  background: color-mix(in srgb, var(--idea) 16%, transparent);
-  outline-color: var(--idea, #b4541a);
+  background: color-mix(in srgb, var(--color-text-orange) 16%, transparent);
+  outline-color: var(--color-text-orange);
 }
 .ink-diagram.ink-active {
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  background: color-mix(in srgb, var(--color-text-blue) 6%, transparent);
+}
+
+/* The reader and the board share a boundary but scroll independently. */
+body.reading.side-by-side {
+  --board-width: min(49vw, clamp(20rem, 42vw, min(48rem, 100dvh - var(--bar) - 9rem)));
+}
+.reading.side-by-side #viewerContainer {
+  right: var(--board-width);
+}
+.reading.side-by-side .ib-window {
+  inset: var(--bar) 0 0 auto;
+  width: var(--board-width);
+  box-sizing: border-box;
+  border-inline-start: thin solid var(--color-border);
+  border-radius: 0;
+  box-shadow: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  justify-content: safe center;
+}
+.side-by-side .ib-window > * {
+  flex-shrink: 0;
+}
+.side-by-side .ib-bar {
+  cursor: default;
+  touch-action: auto;
+}
+.side-by-side .ib-grip {
+  display: none;
+}
+.side-by-side .ib-stage {
+  padding: var(--spacing-3) var(--spacing-3) 0;
 }

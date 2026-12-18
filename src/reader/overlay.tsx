@@ -6,7 +6,11 @@
 // re-renders (zooming, scrolling a page back into view), so the layer is
 // re-attached on every render; attaching is idempotent.
 
-import { icon } from '../ui/icons.ts';
+import { createRoot, type Root } from 'react-dom/client';
+import { Button } from '@astryxdesign/core/Button';
+import { Icon } from '@astryxdesign/core/Icon';
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
+import { Check, Hourglass } from 'lucide-react';
 
 export type MarkKind = 'move' | 'plan' | 'diagram' | 'unresolved';
 
@@ -25,8 +29,6 @@ export interface Chip {
   title?: string;
   /** Whether clicking the chip does something (retry, open settings, analyze). */
   clickable?: boolean;
-  /** Show only a check mark; the text is kept for screen readers. */
-  iconOnly?: boolean;
 }
 
 export interface PageView {
@@ -40,11 +42,16 @@ export class PageOverlays {
   private readonly onChip: (pageNumber: number) => void;
   /** Page elements currently in the document, by page number. */
   private readonly attached = new Map<number, HTMLElement>();
+  private readonly chips = new Map<number, { host: HTMLElement; root: Root }>();
   private active: ((mark: Mark, pageNumber: number) => boolean) | null = null;
   /** Set when the active mark changes; cleared once it has been scrolled into view. */
   private wantScroll = false;
 
-  constructor(view: (pageNumber: number) => PageView, onMark: (mark: Mark, pageNumber: number) => void, onChip: (pageNumber: number) => void) {
+  constructor(
+    view: (pageNumber: number) => PageView,
+    onMark: (mark: Mark, pageNumber: number) => void,
+    onChip: (pageNumber: number) => void,
+  ) {
     this.view = view;
     this.onMark = onMark;
     this.onChip = onChip;
@@ -59,13 +66,16 @@ export class PageOverlays {
   /** Redraw one page, or every page on screen, after its analysis changed. */
   refresh(pageNumber?: number): void {
     for (const [n, div] of this.attached) {
-      if (!div.isConnected) this.attached.delete(n);
-      else if (pageNumber === undefined || n === pageNumber) this.draw(div, n);
+      if (!div.isConnected) {
+        this.attached.delete(n);
+        this.removeChip(n);
+      } else if (pageNumber === undefined || n === pageNumber) this.draw(div, n);
     }
   }
 
   clear(): void {
     this.attached.clear();
+    for (const n of this.chips.keys()) this.removeChip(n);
     this.active = null;
   }
 
@@ -101,6 +111,7 @@ export class PageOverlays {
     const { marks, chip } = this.view(pageNumber);
     const children: HTMLElement[] = marks.map((mark) => this.markElement(mark, pageNumber));
     if (chip) children.push(this.chipElement(chip, pageNumber));
+    else this.removeChip(pageNumber);
     layer.replaceChildren(...children);
     this.scrollToActive(layer);
   }
@@ -114,6 +125,7 @@ export class PageOverlays {
     el.style.width = `${(x1 - x0) * 100}%`;
     el.style.height = `${(y1 - y0) * 100}%`;
     if (mark.title) el.title = mark.title;
+    el.setAttribute('aria-label', mark.title ?? mark.kind);
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       this.onMark(mark, pageNumber);
@@ -121,20 +133,34 @@ export class PageOverlays {
     return el;
   }
 
+  private removeChip(page: number): void {
+    this.chips.get(page)?.root.unmount();
+    this.chips.delete(page);
+  }
+
   private chipElement(chip: Chip, pageNumber: number): HTMLElement {
-    const el = document.createElement(chip.clickable ? 'button' : 'div');
-    el.className = `ink-chip ink-chip-${chip.tone}`;
-    if (chip.tone === 'busy' || chip.iconOnly) {
-      const label = document.createElement('span');
-      label.className = 'visually-hidden';
-      label.textContent = chip.text;
-      el.append(icon(chip.tone === 'busy' ? 'hourglass' : 'check', 14), label);
-      el.title = chip.title ?? chip.text;
-    } else {
-      el.textContent = chip.text;
+    let entry = this.chips.get(pageNumber);
+    if (!entry) {
+      const host = document.createElement('aside');
+      host.className = 'ink-chip';
+      entry = { host, root: createRoot(host) };
+      this.chips.set(pageNumber, entry);
     }
-    if (chip.title) el.title = chip.title;
-    if (chip.clickable) el.addEventListener('click', () => this.onChip(pageNumber));
-    return el;
+    entry.host.title = chip.title ?? chip.text;
+    entry.root.render(
+      chip.clickable ? (
+        <Button size="sm" variant="secondary" label={chip.text} onClick={() => this.onChip(pageNumber)} />
+      ) : (
+        <>
+          <Icon
+            icon={chip.tone === 'busy' ? Hourglass : Check}
+            size="sm"
+            color={chip.tone === 'busy' ? 'secondary' : 'success'}
+          />
+          <VisuallyHidden>{chip.text}</VisuallyHidden>
+        </>
+      ),
+    );
+    return entry.host;
   }
 }

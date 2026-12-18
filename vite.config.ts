@@ -37,6 +37,16 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'chrome120',
     rollupOptions: {
+      onwarn(warning, warn) {
+        // This extension is entirely client-side. React server boundaries don't apply.
+        if (
+          warning.code === 'MODULE_LEVEL_DIRECTIVE' &&
+          /@astryxdesign\/core\/|lucide-react\//.test(warning.message) &&
+          warning.message.includes('use client')
+        )
+          return;
+        warn(warning);
+      },
       input: { reader: 'reader.html', 'service-worker': 'src/background/service-worker.ts' },
       output: {
         entryFileNames: (chunk) => (chunk.name === 'service-worker' ? 'service-worker.js' : 'assets/[name]-[hash].js'),

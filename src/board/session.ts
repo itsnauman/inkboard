@@ -3,7 +3,7 @@
 // the reader's own moves branching off either of those.
 // Pure logic, no DOM: the window draws whatever this describes.
 
-import { Chess } from 'chess.js';
+import { Chess, DEFAULT_POSITION } from 'chess.js';
 import type { Assembly, ItemRef, Link, TreeNode } from '../assemble/assemble.ts';
 import { diagramPlacement, makeFen } from '../assemble/board.ts';
 import { formatLine, pathTo } from '../assemble/line.ts';
@@ -62,7 +62,12 @@ export interface StillView {
   arrows: [string, string][];
   circles: string[];
   caption: string;
-  origin: ItemRef;
+  /** No page is selected when the reader starts with an independent board. */
+  origin: ItemRef | null;
+}
+
+export function startingBoard(): StillView {
+  return { kind: 'still', fen: DEFAULT_POSITION, arrows: [], circles: [], caption: 'Starting position', origin: null };
 }
 
 /** A move the reader played on the board. */
@@ -81,7 +86,7 @@ export interface ExploreView {
   moves: OwnMove[];
   /** -1 is the book position; otherwise the index in `moves` of the move just played. */
   index: number;
-  origin: ItemRef;
+  origin: ItemRef | null;
 }
 
 export type View = LineView | StillView | ExploreView;
