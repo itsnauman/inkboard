@@ -20,6 +20,7 @@ fillIcons();
 
 const shelf = $('shelf');
 const container = $<HTMLDivElement>('viewerContainer');
+const options = $('reader-options');
 const pageInput = $<HTMLInputElement>('page-number');
 
 let settings: Settings = await loadSettings();
@@ -31,10 +32,11 @@ const overlays = new PageOverlays(
   (mark) => {
     const ref = mark.ref as MarkRef | undefined;
     if (ref) board.open(ref);
+    else if (!settings.apiKey) openSettings();
   },
   (pageNumber) => {
     if (!analysis) return;
-    if (analysis.state(pageNumber).kind === 'no-key') openSettings();
+    if (!settings.apiKey) openSettings();
     else analysis.request([pageNumber]);
   },
 );
@@ -42,8 +44,7 @@ const overlays = new PageOverlays(
 const reader = new Reader(container, {
   onPageRendered: (pageDiv, pageNumber) => overlays.attach(pageDiv, pageNumber),
   onPageChanged: (pageNumber, pageCount) => {
-    pageInput.value = String(pageNumber);
-    pageInput.max = String(pageCount);
+    updateNavigation(pageNumber, pageCount);
     rememberPage(pageNumber);
     readAround(pageNumber);
   },
@@ -58,6 +59,7 @@ const board = new BoardController({
 // While the board is open the arrow keys step through the line instead of scrolling the page.
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof Element && e.target.closest('input, textarea, select, dialog')) return;
+  if (options.matches(':popover-open')) return;
   if (board.handleKey(e)) e.preventDefault();
 });
 
@@ -72,6 +74,7 @@ let flashTimer: ReturnType<typeof setTimeout> | undefined;
 function flashStatus(message: string): void {
   flash = message;
   showStatus();
+  options.showPopover();
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => {
     flash = '';
@@ -93,9 +96,17 @@ function showStatus(): void {
     : pages
       ? `${pages} page${pages === 1 ? '' : 's'} read · ${spent}`
       : '';
-  const problem = flash || (analysis.blocked ? `${analysis.blocked}. Check Settings.` : !settings.apiKey ? 'No API key set' : '');
+  const problem = flash || analysis.blocked || (!settings.apiKey ? 'No API key set' : '');
+  $('analysis-settings').hidden = !!settings.apiKey && !analysis.blocked;
+  $('analysis-settings').textContent = settings.apiKey ? 'Check settings' : 'Add OpenRouter key';
+  $('options').classList.toggle('busy', analysis.crawling);
+  $('options').classList.toggle('failed', !!analysis.blocked || !!flash);
+  const label = 'Reader options and analysis';
+  const detail = flash || analysis.blocked || (analysis.crawling ? read : '');
+  $('options').title = detail ? `${label} · ${detail}` : label;
+  $('options').setAttribute('aria-label', $('options').title);
   status.textContent = problem || read;
-  status.classList.toggle('problem', problem !== '');
+  status.classList.toggle('problem', !!analysis.blocked || !!flash);
 
   const readAll = $<HTMLButtonElement>('read-all');
   readAll.hidden = problem !== '' || (analysis.pagesLeft === 0 && !analysis.crawling);
@@ -114,6 +125,8 @@ $('read-all').onclick = () => {
   $('whole-book-estimate').textContent = estimate
     ? `${left} pages are left to read. The pages read so far cost about ${(estimate.perPage * 100).toFixed(1)} cents each, so the rest would come to roughly $${estimate.total.toFixed(2)}.`
     : `${left} pages are left to read. Too few have been read to estimate the cost for this book; the books tried so far ran at one to two cents a page.`;
+  options.hidePopover();
+  wholeBook.returnValue = '';
   wholeBook.showModal();
 };
 wholeBook.addEventListener('close', () => {
@@ -122,15 +135,35 @@ wholeBook.addEventListener('close', () => {
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 function rememberPage(pageNumber: number): void {
+  if (!currentBook) return;
+  const book = currentBook;
+  book.lastPage = pageNumber;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    if (currentBook) void updateBook(currentBook.hash, { lastPage: pageNumber });
+    saveTimer = undefined;
+    void updateBook(book.hash, { lastPage: pageNumber });
   }, 500);
+}
+
+async function flushPage(): Promise<void> {
+  if (!saveTimer || !currentBook) return;
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  await updateBook(currentBook.hash, { lastPage: currentBook.lastPage });
+}
+
+function updateNavigation(page: number, count: number): void {
+  pageInput.value = String(page);
+  pageInput.max = String(count);
+  $<HTMLButtonElement>('prev').disabled = page <= 1;
+  $<HTMLButtonElement>('next').disabled = page >= count;
 }
 
 // --- opening books ---------------------------------------------------------------
 
 async function openBook(hash: string): Promise<boolean> {
+  await flushPage();
+  options.hidePopover();
   const book = await getBook(hash);
   if (!book) return false;
   currentBook = book.meta;
@@ -141,11 +174,11 @@ async function openBook(hash: string): Promise<boolean> {
   shelf.hidden = true;
   container.hidden = false;
   document.body.classList.add('reading');
-  $('title').textContent = book.meta.name;
+  $('title').textContent = $('title').title = book.meta.name;
   document.title = `${book.meta.name} · Inkboard`;
   const pdf = await reader.open(book.bytes, book.meta.lastPage);
   $('page-count').textContent = `/ ${reader.pageCount}`;
-  pageInput.value = String(reader.page);
+  updateNavigation(reader.page, reader.pageCount);
   void updateBook(hash, { openedAt: Date.now() });
 
   analysis = new BookAnalysis(
@@ -165,7 +198,7 @@ async function openBook(hash: string): Promise<boolean> {
 
 async function addAndOpen(bytes: ArrayBuffer, name: string, source: string | null): Promise<void> {
   if (!looksLikePdf(bytes)) {
-    // Keep an open book open; say so in the toolbar instead.
+    // Report the error without replacing the open book.
     if (currentBook) return flashStatus('That file is not a PDF.');
     return showShelf('That file is not a PDF.');
   }
@@ -175,6 +208,8 @@ async function addAndOpen(bytes: ArrayBuffer, name: string, source: string | nul
 }
 
 async function showShelf(notice?: string): Promise<void> {
+  await flushPage();
+  options.hidePopover();
   currentBook = null;
   board.close();
   analysis?.dispose();
@@ -189,20 +224,22 @@ async function showShelf(notice?: string): Promise<void> {
   $('notice-text').textContent = notice ?? '';
   $('grant').hidden = true;
   $('key-nudge').hidden = settings.apiKey !== '';
-  mountDemoBoard($('demo-board'));
 
   const books = await listBooks();
   $('recent').hidden = books.length === 0;
+  $('sample').hidden = books.length > 0 || !!notice;
+  if (!$('sample').hidden && !$('sample-moves').childElementCount) mountDemoBoard($('demo-board'));
   $('recent-list').replaceChildren(
     ...books.map((b) => {
       const li = document.createElement('li');
       const link = document.createElement('a');
       link.href = `?book=${b.hash}`;
       link.textContent = b.name;
-      link.title = b.name;
       const detail = document.createElement('span');
       detail.className = 'recent-detail';
-      detail.textContent = `p. ${b.lastPage} · ${(b.size / 1e6).toFixed(1)} MB`;
+      detail.textContent = `Page ${b.lastPage}`;
+      link.title = `${b.name} · ${(b.size / 1e6).toFixed(1)} MB`;
+      link.setAttribute('aria-label', `${b.name}, page ${b.lastPage}`);
       li.append(icon('book', 18), link, detail, icon('chevron-right', 16));
       return li;
     }),
@@ -252,7 +289,11 @@ $('next').onclick = () => reader.goTo(reader.page + 1);
 $('zoom-in').onclick = () => reader.zoomIn();
 $('zoom-out').onclick = () => reader.zoomOut();
 $('zoom-fit').onclick = () => reader.fitWidth();
-pageInput.onchange = () => reader.goTo(Number(pageInput.value));
+pageInput.onfocus = () => pageInput.select();
+pageInput.onchange = () => {
+  reader.goTo(Number(pageInput.value) || reader.page);
+  updateNavigation(reader.page, reader.pageCount);
+};
 $('home').onclick = () => {
   history.replaceState(null, '', location.pathname);
   void showShelf();
@@ -265,11 +306,14 @@ const dialog = $<HTMLDialogElement>('settings');
 function openSettings(): void {
   $<HTMLInputElement>('set-key').value = settings.apiKey;
   $<HTMLInputElement>('set-auto').checked = settings.autoAnalyze;
+  options.hidePopover();
+  dialog.returnValue = '';
   dialog.showModal();
 }
 
 $('open-settings').onclick = openSettings;
 $('add-key').onclick = openSettings;
+$('analysis-settings').onclick = openSettings;
 dialog.addEventListener('close', async () => {
   if (dialog.returnValue !== 'save') return;
   settings = {
@@ -287,6 +331,7 @@ const fileInput = $<HTMLInputElement>('file');
 $('pick').onclick = () => fileInput.click();
 fileInput.onchange = async () => {
   const file = fileInput.files?.[0];
+  fileInput.value = '';
   if (file) await addAndOpen(await file.arrayBuffer(), file.name.replace(/\.pdf$/i, ''), null);
 };
 

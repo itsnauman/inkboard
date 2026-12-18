@@ -1,5 +1,4 @@
-/* Merida pieces (Armando Hernandez Marroquin, GPLv2+), the SVGs from lichess.org's lila repository.
-   The closest freely licensed match to ChessBase's diagram pieces. */
+/* Scalable pieces drawn on a 74-unit square to match the wooden board. */
 .cg-wrap piece.king.white { background-image: url('./pieces/wK.svg'); }
 .cg-wrap piece.queen.white { background-image: url('./pieces/wQ.svg'); }
 .cg-wrap piece.rook.white { background-image: url('./pieces/wR.svg'); }

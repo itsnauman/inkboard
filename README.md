@@ -53,13 +53,11 @@ extension's details page, or drop the file on the reader instead.
 
 ## Credits
 
-The board is [chessground](https://github.com/lichess-org/chessground) (GPL-3.0) with the
-Merida pieces by Armando Hernandez Marroquin (GPL-2.0-or-later), taken from
-[lichess](https://github.com/lichess-org/lila). The engine is
+The board is [chessground](https://github.com/lichess-org/chessground) (GPL-3.0) with custom SVG pieces. The engine is
 [Stockfish](https://stockfishchess.org) (GPL-3.0). [PDF.js](https://mozilla.github.io/pdf.js/) renders the pages and
 [Tesseract.js](https://github.com/naptha/tesseract.js) does the OCR (both Apache-2.0). Inkboard also uses
 [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause),
-[Lucide](https://lucide.dev) icons (ISC), and the Instrument Sans and DM Mono fonts (OFL-1.1).
+[Lucide](https://lucide.dev) icons (ISC), and the Montserrat font (OFL-1.1).
 
 The sample pages in `tests/fixtures/books` come from J. R. Capablanca's *Chess
 Fundamentals* (1921), which is in the public domain.

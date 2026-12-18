@@ -104,7 +104,7 @@ export class BoardWindow {
 
     const evalBar = el('div', 'ib-eval');
     evalBar.append(this.evalFill);
-    // A ChessBase-style frame around the board; the coordinates sit in it.
+    // Keep coordinates outside the playable squares.
     const frame = el('div', 'ib-frame');
     frame.append(this.boardHost);
     const stage = el('div', 'ib-stage');
@@ -143,7 +143,7 @@ export class BoardWindow {
         // These are merged into the default brushes, which the type insists on listing.
         brushes: {
           idea: { key: 'idea', color: '#c2581a', opacity: 0.9, lineWidth: 10 },
-          engine: { key: 'engine', color: '#0d7480', opacity: 0.5, lineWidth: 14 },
+          engine: { key: 'engine', color: '#2563d9', opacity: 0.5, lineWidth: 14 },
         } as Partial<DrawBrushes> as DrawBrushes,
       },
     });

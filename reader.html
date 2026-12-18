@@ -9,76 +9,67 @@
   </head>
   <body>
     <header id="toolbar">
-      <div class="tb-side tb-start">
-        <button id="home" class="tb-icon tb-logo" title="Library" aria-label="Inkboard library"><img src="/icons/icon-128.png" alt="" width="24" height="24" /></button>
-        <button id="open-settings" class="tb-icon" data-icon="settings" title="Settings" aria-label="Settings"></button>
-        <label class="original-colors" title="Show the PDF without darkening text or diagrams">
-          <input type="checkbox" id="original-colors" /> Original colors
-        </label>
+      <div class="brand"><img src="/icons/icon-128.png" alt="" width="26" height="26" />Inkboard</div>
+      <div class="tb-start">
+        <button id="home" class="tb-icon" data-icon="chevron-left" title="Back to library" aria-label="Back to library"></button>
+        <span id="title"></span>
       </div>
-      <span id="title"></span>
-      <div class="tb-side tb-end">
-        <span id="status" role="status"></span>
-        <button id="read-all" class="tb-text" title="Read every remaining page of this book in the background" hidden>Read whole book</button>
-        <div class="tb-reading">
-          <span class="tb-divider"></span>
-          <button id="prev" class="tb-icon" data-icon="chevron-left" title="Previous page" aria-label="Previous page"></button>
-          <label class="tb-page">
-            <input id="page-number" type="number" min="1" value="1" aria-label="Page" />
-            <span id="page-count">/ 0</span>
-          </label>
-          <button id="next" class="tb-icon" data-icon="chevron-right" title="Next page" aria-label="Next page"></button>
-          <span class="tb-divider"></span>
-          <button id="zoom-out" class="tb-icon" data-icon="zoom-out" title="Zoom out" aria-label="Zoom out"></button>
-          <button id="zoom-fit" class="tb-icon" data-icon="fit-width" title="Fit page width" aria-label="Fit page width"></button>
-          <button id="zoom-in" class="tb-icon" data-icon="zoom-in" title="Zoom in" aria-label="Zoom in"></button>
-        </div>
+      <nav class="tb-reading" aria-label="Page and zoom">
+        <button id="prev" class="tb-icon" data-icon="chevron-left" title="Previous page" aria-label="Previous page"></button>
+        <label class="tb-page">
+          <input id="page-number" type="number" min="1" value="1" aria-label="Page" />
+          <span id="page-count">/ 0</span>
+        </label>
+        <button id="next" class="tb-icon" data-icon="chevron-right" title="Next page" aria-label="Next page"></button>
+        <span class="tb-divider"></span>
+        <button id="zoom-out" class="tb-icon" data-icon="zoom-out" title="Zoom out" aria-label="Zoom out"></button>
+        <button id="zoom-fit" class="tb-icon" data-icon="fit-width" title="Fit page width" aria-label="Fit page width"></button>
+        <button id="zoom-in" class="tb-icon" data-icon="zoom-in" title="Zoom in" aria-label="Zoom in"></button>
+      </nav>
+      <div class="tb-end">
+        <button id="options" popovertarget="reader-options" data-icon="more" class="tb-icon" title="Reader options and analysis" aria-label="Reader options and analysis"></button>
+        <button id="open-settings" class="tb-icon" data-icon="settings" title="Settings" aria-label="Settings"></button>
+      </div>
+      <div id="reader-options" popover>
+        <strong>Page analysis</strong>
+        <div id="status" role="status"></div>
+        <button id="analysis-settings" class="link">Add OpenRouter key</button>
+        <button id="read-all" class="link" hidden>Read whole book</button>
+        <label class="original-colors">
+          <input type="checkbox" id="original-colors" /> Original PDF colors
+        </label>
       </div>
     </header>
 
     <main id="shelf" hidden>
-      <section id="drop" aria-labelledby="drop-title">
-        <div class="drop-copy">
-          <h1 id="drop-title">Open a chess book</h1>
-          <p class="lede">Click a move or diagram in any PDF and the position opens on a board beside the page.</p>
-          <div class="drop-actions">
-            <button id="pick" class="button primary" data-icon="folder-open" data-icon-size="18">Choose a PDF</button>
-            <span class="drop-hint">or drop one anywhere on this page</span>
-          </div>
-          <div id="notice" class="notice" role="alert" hidden>
-            <span data-icon="alert" data-icon-size="18"></span>
-            <div>
-              <p id="notice-text"></p>
-              <button id="grant" class="button" hidden></button>
-            </div>
-          </div>
-          <p id="key-nudge" class="key-nudge" hidden>
-            <span data-icon="key" data-icon-size="16"></span>
-            <span>Inkboard needs an OpenRouter key to read pages.</span>
-            <button id="add-key" class="link">Add a key</button>
-          </p>
-          <input id="file" type="file" accept="application/pdf,.pdf" hidden />
+      <div id="drop">
+        <h1>Library</h1>
+        <button id="pick" class="button primary" data-icon="folder-open" data-icon-size="17">Open PDF</button>
+        <input id="file" type="file" accept="application/pdf,.pdf" hidden />
+      </div>
+      <div id="notice" class="notice" role="alert" hidden>
+        <span data-icon="alert" data-icon-size="18"></span>
+        <div>
+          <p id="notice-text"></p>
+          <button id="grant" class="button" hidden></button>
         </div>
-        <figure class="demo" aria-hidden="true">
-          <div class="demo-page">
-            <p>
-              The Ruy Lopez begins <span class="demo-move">1.e4</span> <span class="demo-move">e5</span>
-              <span class="demo-move">2.Nf3</span> <span class="demo-move">Nc6</span>
-              <span class="demo-move demo-active">3.Bb5</span>, and the bishop at once bears down on the knight
-              that guards e5.
-            </p>
-            <p class="demo-fade">Black's most popular reply is <span class="demo-move">3...a6</span>, asking the bishop what it
-              intends.</p>
-          </div>
-          <div class="demo-board">
-            <div class="ib-frame"><div id="demo-board" class="ib-board"></div></div>
-          </div>
-        </figure>
-      </section>
-      <section id="recent" aria-labelledby="recent-title" hidden>
-        <h2 id="recent-title">Recent books</h2>
+      </div>
+      <section id="recent" aria-label="Recent books" hidden>
         <ul id="recent-list"></ul>
       </section>
+      <section id="sample" hidden aria-label="Example opening">
+        <div>
+          <h2>Scandinavian Defense</h2>
+          <p>Try a move to see the position on the board.</p>
+          <div id="sample-moves"></div>
+          <p id="sample-note" aria-live="polite"></p>
+        </div>
+        <div class="ib-frame"><div id="demo-board" class="ib-board" role="img"></div></div>
+      </section>
+      <footer>
+        <span>Drop a PDF anywhere to open it.</span>
+        <span id="key-nudge" hidden><button id="add-key" class="link">Add an OpenRouter key</button> to analyze moves.</span>
+      </footer>
     </main>
 
     <div id="viewerContainer" hidden>
@@ -90,8 +81,7 @@
         <h2>Read the whole book</h2>
         <p id="whole-book-estimate"></p>
         <p class="hint">
-          Pages are read in the background, starting from where you are. You can keep reading meanwhile, and pause at any
-          time; pages already read are kept.
+          Analysis starts on this page and runs in the background. Pause anytime from Reader options. Completed pages stay saved.
         </p>
         <menu>
           <button class="button quiet" value="cancel">Cancel</button>
@@ -109,12 +99,11 @@
           <small>Get one at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>. It is stored only in this browser.</small>
         </label>
         <label class="switch">
-          <span>Read pages as I turn to them</span>
+          <span>Analyze pages as I read</span>
           <input id="set-auto" type="checkbox" role="switch" />
         </label>
         <p class="hint">
-          To read a page, Inkboard sends an image of it to OpenRouter, where Gemini 3.8 Flash reads it. Each page is sent
-          once, and the result stays on this computer.
+          Inkboard sends page images to Gemini 3.8 Flash via OpenRouter to identify moves. Results stay in this browser. OpenRouter charges for each page analyzed.
         </p>
         <menu>
           <button class="button quiet" value="cancel">Cancel</button>

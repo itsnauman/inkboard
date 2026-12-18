@@ -491,7 +491,8 @@ export class BookAnalysis {
     const record = this.records.get(page);
     if (!record) {
       // Not read yet, but diagrams found locally can already be outlined.
-      return (this.prepared.get(page)?.diagrams ?? []).map((d) => ({ kind: 'diagram', box: d.box, title: 'Diagram (not read yet)' }));
+      const title = this.settings().apiKey ? 'Diagram awaiting analysis' : 'Add an OpenRouter key to analyze this diagram';
+      return (this.prepared.get(page)?.diagrams ?? []).map((d) => ({ kind: 'diagram', box: d.box, title }));
     }
     const byId = new Map(record.prepared.tokens.map((t) => [t.id, t]));
     const marks: Mark[] = [];
@@ -539,7 +540,7 @@ export class BookAnalysis {
       case 'reading':
         return { text: 'Reading moves…', tone: 'busy' };
       case 'no-key':
-        return { text: 'Add an API key to read this page', tone: 'warn', clickable: true };
+        return null;
       case 'error':
         return { text: 'Could not read this page. Retry', tone: 'error', title: state.message, clickable: true };
       case 'done': {

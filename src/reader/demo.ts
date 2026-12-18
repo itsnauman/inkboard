@@ -1,25 +1,40 @@
-// The small board on the shelf: the position after 3.Bb5 from the sample text beside it,
-// drawn with the same board and pieces as the floating window. It only shows; it never moves.
-
 import { Chessground } from '@lichess-org/chessground';
-import type { Api } from '@lichess-org/chessground/api';
+import { Chess } from 'chess.js';
 
-const RUY_LOPEZ = 'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
-
-let ground: Api | null = null;
+const opening = [
+  ['e4', 'White takes space in the center and opens a diagonal for the bishop.'],
+  ['d5', 'Black immediately challenges the pawn on e4.'],
+  ['exd5', 'White captures the pawn on d5.'],
+  ['Qxd5', 'Black recaptures with the queen.'],
+  ['Nc3', 'White develops a knight with an attack on the queen.'],
+  ['Qa5', 'The queen retreats along the fifth rank.'],
+  ['d4', 'White takes space and opens the diagonal for the bishop on c1.'],
+  ['Nf6', 'The knight on f6 controls e4.'],
+] as const;
 
 export function mountDemoBoard(host: HTMLElement): void {
-  if (ground) {
-    // The shelf was hidden while a book was open; the board has to measure itself again.
-    ground.redrawAll();
-    return;
-  }
-  ground = Chessground(host, {
-    fen: RUY_LOPEZ,
+  const moves = document.getElementById('sample-moves')!;
+  const note = document.getElementById('sample-note')!;
+  const game = new Chess();
+  const ground = Chessground(host, {
     viewOnly: true,
+    orientation: 'black',
     coordinates: true,
-    lastMove: ['f1', 'b5'],
-    animation: { enabled: false },
-    drawable: { enabled: false, visible: true },
+    animation: { enabled: !matchMedia('(prefers-reduced-motion: reduce)').matches, duration: 180 },
+    drawable: { enabled: false },
   });
+  const buttons = opening.map(([san, explanation], i) => {
+    const { from, to, after } = game.move(san);
+    const button = document.createElement('button');
+    button.textContent = i % 2 ? san : `${i / 2 + 1}.${san}`;
+    button.onclick = () => {
+      for (const b of buttons) b.setAttribute('aria-pressed', String(b === button));
+      ground.set({ fen: after, lastMove: i === opening.length - 1 ? undefined : [from, to] });
+      host.setAttribute('aria-label', `Scandinavian Defense after ${san}`);
+      note.textContent = explanation;
+    };
+    return button;
+  });
+  moves.replaceChildren(...buttons);
+  buttons.at(-1)!.click();
 }

@@ -21,7 +21,7 @@ export interface Mark {
 
 export interface Chip {
   text: string;
-  tone: 'busy' | 'ok' | 'warn' | 'error';
+  tone: 'busy' | 'ok' | 'error';
   title?: string;
   /** Whether clicking the chip does something (retry, open settings, analyze). */
   clickable?: boolean;
@@ -124,22 +124,12 @@ export class PageOverlays {
   private chipElement(chip: Chip, pageNumber: number): HTMLElement {
     const el = document.createElement(chip.clickable ? 'button' : 'div');
     el.className = `ink-chip ink-chip-${chip.tone}`;
-    if (chip.tone === 'busy') {
-      // A small wave while the page is being read; the words are for screen readers.
-      const wave = document.createElement('span');
-      wave.className = 'ink-wave';
-      wave.setAttribute('aria-hidden', 'true');
-      wave.append(...Array.from({ length: 3 }, () => document.createElement('i')));
+    if (chip.tone === 'busy' || chip.iconOnly) {
       const label = document.createElement('span');
       label.className = 'visually-hidden';
       label.textContent = chip.text;
-      el.append(wave, label);
-      el.title = chip.title ?? chip.text.replace(/…$/, '');
-    } else if (chip.iconOnly) {
-      const label = document.createElement('span');
-      label.className = 'visually-hidden';
-      label.textContent = chip.text;
-      el.append(icon('check', 14), label);
+      el.append(icon(chip.tone === 'busy' ? 'hourglass' : 'check', 14), label);
+      el.title = chip.title ?? chip.text;
     } else {
       el.textContent = chip.text;
     }

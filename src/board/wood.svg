@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768" viewBox="0 0 768 768">
+  <defs>
+    <filter id="veneer" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".021 .008" numOctaves="5" seed="16" result="figure"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".42 .064" numOctaves="3" seed="5" result="grain"/>
+      <feDisplacementMap in="grain" in2="figure" scale="19" xChannelSelector="R" yChannelSelector="B" result="curl"/>
+      <feComposite in="figure" in2="curl" operator="arithmetic" k2=".74" k3=".26"/>
+      <feColorMatrix values=".37 0 0 0 .315  .37 0 0 0 .315  .37 0 0 0 .315  0 0 0 0 1"/>
+    </filter>
+  </defs>
+  <rect width="768" height="768" filter="url(#veneer)"/>
+</svg>

@@ -1,36 +1,29 @@
-/* Frost and slate: a cool off-white ground, slate ink, hairline borders, outline icons and
-   one teal accent. The book page is the content; the chrome stays out of its way.
-   Ideas and the reader's own moves are burnt orange, so they never read as the book's line. */
-
-/* Instrument Sans for the interface, DM Mono for moves, page numbers and keys.
-   Both are bundled with the extension (SIL Open Font License). */
-@import '@fontsource-variable/instrument-sans/wght.css';
-@import '@fontsource/dm-mono/latin-400.css';
-@import '@fontsource/dm-mono/latin-500.css';
+@import '@fontsource-variable/montserrat/wght.css';
 
 :root {
-  --bar: 52px;
-  --font: 'Instrument Sans Variable', system-ui, sans-serif;
-  --mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --bar: 54px;
+  --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Montserrat Variable', var(--font);
 
-  --surface: #ffffff;
-  --ground: #f7f9fa;
-  --canvas: #e9eef0;
-  --scrollbar: #c6c8cc;
-  --paper: #fffefb;
-  --print: #2b2a27;
-  --ink: #1f3038;
-  --ink-2: #5d6b72;
-  --ink-3: #8a979d;
-  --line: #dee5e8;
-  --line-strong: #c8d2d7;
-  --hover: #eef2f4;
-  --press: #e2e8eb;
+  --surface: #fff;
+  --ground: #f0efec;
+  --canvas: #deddd9;
+  --scrollbar: #aaa8a2;
+  --paper: #fff;
+  --ink: #312e2b;
+  --ink-2: #605e5b;
+  --ink-3: #696763;
+  --line: #e5e4e2;
+  --line-strong: #c9c7c3;
+  --hover: #eeedea;
+  --press: #dfdedb;
 
-  --accent: #0d7480;
-  --accent-hover: #0a606a;
-  --accent-ink: #ffffff;
-  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --primary: #2563d9;
+  --primary-hover: #326de0;
+  --primary-edge: #17449e;
+  --accent: #205cc7;
+  --accent-ink: #fff;
+  --accent-soft: rgb(37 99 217 / 0.17);
   --idea: #b4541a;
   --idea-soft: rgb(180 84 26 / 0.12);
   --warn: #8a5300;
@@ -38,10 +31,11 @@
   --error: #b42318;
   --error-soft: #fdf0ee;
 
-  --radius: 8px;
+  --radius: 6px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   font: 400 14px/1.5 var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -54,24 +48,22 @@ html:root {
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface: #202c33;
-    --ground: #162127;
-    --canvas: #0e161b;
-    --scrollbar: #526670;
-    --paper: #1b2429;
-    --print: #e6e9ea;
-    --ink: #edf3f5;
-    --ink-2: #b8c7ce;
-    --ink-3: #96aab4;
-    --line: #35464f;
-    --line-strong: #526670;
-    --hover: #2c3d46;
-    --press: #384d58;
+    --surface: #262522;
+    --ground: #302e2b;
+    --canvas: #312e2b;
+    --scrollbar: #696762;
+    --paper: #1c1b19;
+    --ink: #fff;
+    --ink-2: #c3c2bf;
+    --ink-3: #aaa9a6;
+    --line: #3b3936;
+    --line-strong: #504e4b;
+    --hover: #393835;
+    --press: #454441;
 
-    --accent: #6ed8df;
-    --accent-hover: #96e6eb;
-    --accent-ink: #0b282c;
-    --accent-soft: rgb(110 216 223 / 0.16);
+    --accent: #87baff;
+    --accent-ink: #10213b;
+    --accent-soft: rgb(90 157 255 / 0.22);
     --idea: #ffac72;
     --idea-soft: rgb(255 172 114 / 0.16);
     --warn: #ffce85;
@@ -139,33 +131,46 @@ input {
   border-bottom: 1px solid var(--line);
 }
 
-.tb-side {
+body:not(.reading) #toolbar {
+  position: static;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 max(20px, calc((100% - 912px) / 2));
+  height: 64px;
+  background: #262522;
+  color: white;
+  border: none;
+}
+body:not(.reading) #open-settings {
+  color: #c3c2bf;
+}
+body:not(.reading) #open-settings:hover {
+  background: #3b3936;
+  color: white;
+}
+.brand, .tb-start, .tb-reading, .tb-end {
   display: flex;
   align-items: center;
-  gap: 4px;
   min-width: 0;
+  gap: 4px;
+}
+.brand {
+  gap: 9px;
+  font: 800 22px/1 var(--display);
+  letter-spacing: -0.025em;
 }
 .tb-end {
   justify-content: flex-end;
 }
-.tb-reading {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex: none;
-}
-
 #title {
-  max-width: 44vw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
+  font-weight: 550;
 }
-#title:empty::before {
-  content: 'Inkboard';
+.reading .brand,
+body:not(.reading) :is(.tb-start, .tb-reading, #options) {
+  display: none;
 }
 
 .tb-icon {
@@ -188,34 +193,43 @@ input {
 .tb-icon:active {
   background: var(--press);
 }
-.tb-logo {
-  margin-right: 4px;
+.tb-icon:disabled {
+  opacity: 0.38;
+  cursor: default;
+  background: transparent;
 }
-.tb-logo img {
-  display: block;
-  border-radius: 6px;
+#options {
+  position: relative;
 }
-
-.tb-text {
-  flex: none;
-  height: 32px;
-  padding: 0 12px;
+#options:is(.busy, .failed)::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+#options.failed::after {
+  background: var(--error);
+}
+#reader-options {
+  inset: calc(var(--bar) - 4px) 12px auto auto;
+  margin: 0;
+  width: min(236px, calc(100vw - 60px));
+  padding: 16px 18px;
   border: 0;
-  border-radius: var(--radius);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s var(--ease), transform 0.15s var(--ease);
+  border-radius: 8px;
+  box-shadow: 0 5px 26px rgb(0 0 0 / 0.2);
+  color: var(--ink);
+  background: var(--surface);
 }
-.tb-text:hover {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
+#reader-options .link {
+  display: block;
+  margin-top: 6px;
+  min-height: 30px;
 }
-.tb-text:active {
-  transform: scale(0.97);
-}
-
 .tb-divider {
   width: 1px;
   height: 20px;
@@ -224,10 +238,7 @@ input {
 }
 
 #status {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin-top: 5px;
   color: var(--ink-2);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -244,11 +255,11 @@ input {
   align-items: baseline;
   gap: 4px;
   padding: 0 4px;
-  font: 14px var(--mono);
+  font: 600 14px var(--font);
   cursor: text;
 }
 #page-number {
-  width: calc(3ch + 10px);
+  width: calc(4ch + 12px);
   height: 28px;
   box-sizing: border-box;
   padding: 0 4px;
@@ -278,11 +289,29 @@ input {
   white-space: nowrap;
 }
 
-/* Page, zoom and progress mean nothing on the shelf. */
-body:not(.reading) .tb-reading,
-body:not(.reading) #status,
-body:not(.reading) #read-all {
-  display: none !important;
+@media (max-width: 760px) {
+  .reading #toolbar {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: 42px 42px;
+    gap: 0;
+    padding: 0 8px;
+  }
+  .reading {
+    --bar: 88px;
+  }
+  .tb-reading {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-content: center;
+    gap: 0;
+  }
+  .tb-divider {
+    margin: 0 4px;
+  }
+}
+@media (max-width: 360px) {
+  .tb-reading .tb-icon {
+    width: 32px;
+  }
 }
 
 /* --- the page and what is drawn on it ----------------------------------------------------- */
@@ -307,6 +336,9 @@ body:not(.reading) #read-all {
 }
 @media (prefers-color-scheme: dark) {
   body.reading .original-colors {
+    margin-top: 10px;
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -353,51 +385,6 @@ body:not(.reading) #read-all {
   padding: 0;
   justify-content: center;
 }
-.ink-chip-busy {
-  padding: 0 9px;
-}
-/* Three dots rising and falling one after another while the page is read. */
-.ink-wave {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  height: 12px;
-}
-.ink-wave i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: ink-wave 1s var(--ease) infinite;
-}
-.ink-wave i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.ink-wave i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-@keyframes ink-wave {
-  0%,
-  60%,
-  100% {
-    transform: translateY(2px);
-    opacity: 0.45;
-  }
-  30% {
-    transform: translateY(-3px);
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ink-wave i {
-    animation: ink-pulse 1.6s ease-in-out infinite;
-  }
-  @keyframes ink-pulse {
-    50% {
-      opacity: 0.35;
-    }
-  }
-}
 button.ink-chip {
   cursor: pointer;
 }
@@ -407,11 +394,6 @@ button.ink-chip:hover {
 }
 .ink-chip-ok {
   color: var(--accent);
-}
-.ink-chip-warn {
-  color: var(--warn);
-  border-color: transparent;
-  background: var(--warn-soft);
 }
 .ink-chip-error {
   color: var(--error);
@@ -488,19 +470,24 @@ button.ink-chip:hover {
 }
 .button:hover {
   background: var(--hover);
-  transform: translateY(-1px);
 }
 .button:active {
   transform: translateY(0) scale(0.98);
 }
 .button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
+  border: none;
+  color: white;
+  background: var(--primary);
+  box-shadow: 0 3px var(--primary-edge);
+  font: 800 15px var(--display);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
 }
 .button.primary:hover {
-  border-color: var(--accent-hover);
-  background: var(--accent-hover);
+  background: var(--primary-hover);
+}
+.button.primary:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px var(--primary-edge);
 }
 .button.quiet {
   border-color: transparent;
@@ -531,46 +518,91 @@ button.ink-chip:hover {
 /* --- shelf --------------------------------------------------------------------------- */
 
 #shelf {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: calc(var(--bar) + 80px) 40px 80px;
+  max-width: 912px;
+  margin: clamp(30px, 6vh, 64px) auto 0;
+  padding: 0 24px 64px;
 }
-
-#drop {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
-  align-items: center;
-  gap: 64px;
-}
-#drop h1 {
-  margin: 0;
-  font-size: 44px;
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.032em;
-}
-.lede {
-  max-width: 34ch;
-  margin: 16px 0 32px;
-  color: var(--ink-2);
-  font-size: 17px;
-  line-height: 1.5;
-}
-.drop-actions {
+#drop, #shelf footer {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  justify-content: space-between;
+  gap: 12px;
 }
-.drop-hint {
-  color: var(--ink-3);
+#drop {
+  margin-bottom: 24px;
 }
-
+#drop h1, #sample h2 {
+  margin: 0;
+  font: 800 32px/1.2 var(--display);
+  letter-spacing: -0.03em;
+}
+#shelf footer {
+  flex-wrap: wrap;
+  padding-top: 18px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+#sample {
+  display: grid;
+  grid-template-columns: 43% minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 48px);
+  padding: 24px;
+}
+#sample, #recent {
+  background: var(--surface);
+  border-radius: 10px;
+}
+#sample h2, #settings h2, #whole-book h2 {
+  font-family: var(--display);
+  font-weight: 800;
+}
+#sample h2 {
+  font-size: 24px;
+}
+#sample p {
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  font-size: 16px;
+}
+#sample-moves {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin: 20px 0 14px;
+  max-width: 340px;
+}
+#sample-moves button {
+  padding: 8px 4px;
+  font: 700 15px var(--font);
+  border: none;
+  border-radius: 4px;
+  background: var(--hover);
+  cursor: pointer;
+}
+#sample-moves button:hover {
+  background: var(--press);
+}
+#sample-moves button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+#sample #sample-note {
+  font: 500 16px/1.5 var(--font);
+  min-height: 3em;
+  max-width: 40ch;
+  color: var(--ink);
+}
+#sample .ib-frame {
+  grid-area: 1 / 1;
+  width: 100%;
+  box-sizing: border-box;
+}
 /* Something went wrong opening a book: what happened, and the one thing that may fix it. */
 .notice {
   display: flex;
   gap: 12px;
-  max-width: 48ch;
+  overflow-wrap: anywhere;
   margin-top: 32px;
   padding: 14px 16px;
   border-radius: 10px;
@@ -584,7 +616,9 @@ button.ink-chip:hover {
   margin: 0;
 }
 .notice .button {
-  height: 34px;
+  min-height: 34px;
+  white-space: normal;
+  overflow-wrap: anywhere;
   margin-top: 12px;
   padding: 0 14px;
   border-color: color-mix(in srgb, var(--warn) 30%, transparent);
@@ -594,15 +628,6 @@ button.ink-chip:hover {
 }
 .notice .button:hover {
   background: color-mix(in srgb, var(--warn) 8%, transparent);
-}
-
-.key-nudge {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin: 28px 0 0;
-  color: var(--ink-2);
 }
 
 /* A drop anywhere on the page opens the book; while a file is held over it, say so. */
@@ -622,101 +647,40 @@ body.dragging::after {
   pointer-events: none;
 }
 
-/* What Inkboard does, shown with the real board: a page of text with its moves marked, and
-   the position of the marked move on a small floating board. */
-.demo {
-  position: relative;
-  margin: 0;
-  padding-bottom: 190px;
-}
-.demo-page {
-  width: 88%;
-  box-sizing: border-box;
-  padding: 28px 28px 20px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--paper);
-  color: var(--print);
-  font: 16px/1.75 Georgia, 'Times New Roman', serif;
-  box-shadow: 0 1px 2px rgb(31 48 56 / 0.05);
-}
-.demo-page p {
-  margin: 0 0 12px;
-}
-.demo-fade {
-  -webkit-mask-image: linear-gradient(#000 20%, transparent);
-  mask-image: linear-gradient(#000 20%, transparent);
-}
-.demo-move {
-  padding: 1px 2px;
-  border-radius: 3px;
-  background: var(--accent-soft);
-  white-space: nowrap;
-}
-.demo-active {
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.demo-board {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 220px;
-  padding: 10px;
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow:
-    0 0 0 1px rgb(31 48 56 / 0.08),
-    0 2px 4px rgb(31 48 56 / 0.05),
-    0 16px 40px rgb(31 48 56 / 0.16);
-}
-.demo-board .ib-frame {
-  --band: 12px;
-}
-
-/* Books opened before, newest first. The whole row opens the book. */
-#recent {
-  margin-top: 88px;
-}
-#recent h2 {
-  margin: 0 0 12px;
-  font-size: 15px;
-  font-weight: 550;
-}
+/* The whole row opens the book at its saved page. */
 #recent-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  overflow: hidden;
 }
 #recent-list li {
   position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 14px;
-  min-height: 56px;
-  padding: 0 16px 0 18px;
-  transition: background-color 0.15s var(--ease);
+  gap: 16px;
+  min-height: 70px;
+  padding: 0 20px;
+  color: var(--ink-2);
 }
 #recent-list li + li {
   border-top: 1px solid var(--line);
 }
-#recent-list li:hover {
-  background: var(--ground);
+#recent-list li:first-child {
+  border-radius: 10px 10px 0 0;
 }
-#recent-list .ic {
-  color: var(--ink-3);
-  transition: color 0.15s var(--ease), transform 0.2s var(--ease);
+#recent-list li:last-child {
+  border-bottom-left-radius: 10px;
+  border-bottom-right-radius: 10px;
+}
+#recent-list li:is(:hover, :focus-within) {
+  background: var(--hover);
+  color: var(--accent);
 }
 #recent-list a {
   overflow: hidden;
   color: var(--ink);
-  font-weight: 500;
+  font: 700 17px/1.5 var(--font);
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -726,40 +690,36 @@ body.dragging::after {
   position: absolute;
   inset: 0;
 }
-#recent-list li:hover a {
-  color: var(--accent);
-}
-#recent-list li:hover .ic:last-child {
-  color: var(--accent);
-  transform: translateX(2px);
-}
 .recent-detail {
-  color: var(--ink-2);
-  font: 13px var(--mono);
-  white-space: nowrap;
+  font: 600 13px var(--font);
 }
-
-@media (max-width: 880px) {
+@media (max-width: 640px) {
   #shelf {
-    padding: calc(var(--bar) + 48px) 24px 56px;
+    padding: 0 14px 36px;
+    margin-top: 24px;
   }
-  #drop {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 48px;
+  #sample {
+    grid-template-columns: 1fr;
+    padding: 16px;
+    gap: 16px;
+  }
+  #sample-moves {
+    margin: 16px 0 10px;
+  }
+  #sample-moves button {
+    font-size: 14px;
+    padding: 8px 5px;
+  }
+  #sample .ib-frame {
+    max-width: min(340px, 39vh);
+    justify-self: center;
+  }
+  #recent-list li {
+    gap: 8px;
+    padding: 0 12px;
   }
   #drop h1 {
-    font-size: 36px;
-  }
-  .demo {
-    max-width: 460px;
-  }
-  #recent {
-    margin-top: 64px;
-  }
-}
-@media (max-width: 520px) {
-  .recent-detail {
-    display: none;
+    font-size: 26px;
   }
 }
 
@@ -771,7 +731,7 @@ body.dragging::after {
   box-sizing: border-box;
   padding: 28px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--surface);
   color: var(--ink);
   box-shadow:
@@ -780,13 +740,13 @@ body.dragging::after {
 }
 #settings::backdrop,
 #whole-book::backdrop {
-  background: rgb(20 32 38 / 0.36);
+  background: rgb(0 0 0 / 0.5);
 }
 #settings h2,
 #whole-book h2 {
   margin: 0 0 20px;
   font-size: 20px;
-  font-weight: 550;
+  font-weight: 800;
   letter-spacing: -0.015em;
 }
 
@@ -806,7 +766,7 @@ body.dragging::after {
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
-  font: 14px var(--mono);
+  font: 600 14px var(--font);
   transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 .field input:focus {

@@ -11,8 +11,10 @@ import {
   ChevronRight,
   Cpu,
   createElement,
+  Ellipsis,
   FileUp,
   FolderOpen,
+  Hourglass,
   KeyRound,
   Minus,
   MoveHorizontal,
@@ -26,6 +28,8 @@ import {
 } from 'lucide';
 
 const ICONS = {
+  hourglass: Hourglass,
+  more: Ellipsis,
   settings: Settings,
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,

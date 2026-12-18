@@ -301,6 +301,7 @@ async function main(): Promise<void> {
     // --- F. whole-book reading: estimate, start, pause -------------------------------------------
     await check('"Read whole book" shows a cost estimate, starts reading in the background, and pauses', async () => {
       await page.waitForSelector('#read-all:not([hidden])', { timeout: 5000 });
+      await page.click('#options');
       await page.click('#read-all');
       await page.waitForSelector('#whole-book[open]');
       const estimate = (await page.$eval('#whole-book-estimate', (el) => el.textContent)) ?? '';
@@ -309,6 +310,7 @@ async function main(): Promise<void> {
       await page.waitForFunction(() => document.querySelector('#status')?.textContent?.startsWith('Reading the whole book'), { timeout: 5000 });
       const before = await statusText(page);
       await sleep(12_000);
+      await page.click('#options');
       await page.click('#read-all'); // now labelled "Pause"
       await sleep(500);
       const after = await statusText(page);
