@@ -7,7 +7,6 @@
   </a>
 </p>
 <p align="center">
-  <a href="docs/media/inkboard.mp4">Watch the demo in 1080p (36 seconds, MP4)</a><br>
   <em>Svidler–Hracek, 2011 · Practical Chess, Month 09, Game 01, pages 2–3</em>
 </p>
 
