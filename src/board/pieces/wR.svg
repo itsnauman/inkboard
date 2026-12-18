@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 74 74">
-  <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0.55">
-    <stop stop-color="#fffef1"/>
-    <stop offset="1" stop-color="#e8e1ca"/>
+  <linearGradient id="shade" x2="1" y2=".55">
+    <stop stop-color="#fffef0"/>
+    <stop offset="1" stop-color="#e5e2c5"/>
   </linearGradient>
-  <g fill="url(#shade)" stroke="#252623" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M20 13H27V20H33V13H41V20H47V13H54V24L49 30V48L54 54V60H59V65H15V60H20V54L25 48V30L20 24Z"/>
-    <path d="M21 24H53M25 30H49M25 48H49M21 54H53M20 60H54" fill="none" stroke="#252623" stroke-width="1.8"/>
+  <g fill="url(#shade)" stroke="#211d18" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M20 14H26V19H33V14H41V19H48V14H54V24L49 29V50L54 55V60H58.5V65H15.5V60H20V55L25 50V29L20 24Z"/>
+    <path d="M20 24H54M25 29H49M25 50H49M20 55H54M20 60H54" fill="none" stroke="#211d18" stroke-width="1.7"/>
   </g>
 </svg>

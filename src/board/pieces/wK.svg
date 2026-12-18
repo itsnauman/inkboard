@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 74 74">
-  <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0.55">
-    <stop stop-color="#fffef1"/>
-    <stop offset="1" stop-color="#e8e1ca"/>
+  <linearGradient id="shade" x2="1" y2=".55">
+    <stop stop-color="#fffef0"/>
+    <stop offset="1" stop-color="#e5e2c5"/>
   </linearGradient>
-  <g fill="url(#shade)" stroke="#252623" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M37 10V24M32 15H42" fill="none" stroke="#252623" stroke-width="2.4"/>
-    <path d="M19 62V52C-5 29 22 21 32 35C23 18 51 18 42 35C52 21 79 29 55 52V62Q39 68 19 62Z"/>
-    <path d="M31 34Q37 41 37 52Q37 41 43 34M19 52Q28 45 37 52Q46 45 55 52M19 57Q37 51 55 57M20 62Q37 56 54 62" fill="none" stroke="#252623" stroke-width="1.8"/>
+  <g fill="url(#shade)" stroke="#211d18" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M37 11V24M33 16H41"/>
+    <path d="M19 54C-3 35 19 19 33 35L32.5 28C32 21 42 21 41.5 28L41 35C55 19 77 35 55 54L54 57Q57 60 56 64Q37 69 18 64Q17 60 20 57Z"/>
+    <path d="M33 35Q37 41 37 50Q37 41 41 35M19 54C21 49 53 49 55 54M20 57Q37 54 54 57M18 63Q21 60 37 60Q53 60 56 63" fill="none" stroke="#211d18" stroke-width="1.7"/>
   </g>
 </svg>

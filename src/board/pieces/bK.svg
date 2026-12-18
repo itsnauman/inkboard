@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 74 74">
-  <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0.55">
-    <stop stop-color="#42424a"/>
-    <stop offset="1" stop-color="#191921"/>
+  <linearGradient id="shade" x2="1" y2=".55">
+    <stop stop-color="#39363e"/>
+    <stop offset="1" stop-color="#0d0c0e"/>
   </linearGradient>
-  <g fill="url(#shade)" stroke="#212129" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M37 10V24M32 15H42" fill="none" stroke="#212129" stroke-width="2.4"/>
-    <path d="M19 62V52C-5 29 22 21 32 35C23 18 51 18 42 35C52 21 79 29 55 52V62Q39 68 19 62Z"/>
-    <path d="M31 34Q37 41 37 52Q37 41 43 34M19 52Q28 45 37 52Q46 45 55 52M19 57Q37 51 55 57M20 62Q37 56 54 62" fill="none" stroke="#f2e7ca" stroke-width="1.8"/>
+  <g fill="url(#shade)" stroke="#19171a" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M37 11V24M33 16H41"/>
+    <path d="M19 54C-3 35 19 19 33 35L32.5 28C32 21 42 21 41.5 28L41 35C55 19 77 35 55 54L54 57Q57 60 56 64Q37 69 18 64Q17 60 20 57Z"/>
+    <path d="M35 29Q37 23 39 29L37 37ZM35 48C35 27 10 24 12 38Q13 45 20 50Q24 48 35 48ZM39 48C39 27 64 24 62 38Q61 45 54 50Q50 48 39 48ZM21 55C24 52 50 52 53 55M20 61C23 58 51 58 54 61" fill="none" stroke="#fffef5" stroke-width="1.7"/>
   </g>
 </svg>
