@@ -291,7 +291,7 @@ export class BookAnalysis {
       }
       keyUsed = apiKey;
       if (remote) this.setState(page, { kind: 'reading' });
-      const result = await readPreparedPage(src, prepared, page, { apiKey, reasoningEffort: 'low' });
+      const result = await readPreparedPage(src, prepared, page, { apiKey });
       if (this.stopped) return;
       await this.finish(page, prepared, result.perception, result.usage.cost);
     } catch (e) {
@@ -416,7 +416,7 @@ export class BookAnalysis {
           const whole = await recheckPages(this.orderedPerceptions(), this.rereadPages, async (page) => {
             const record = this.records.get(page)!;
             if (record.perception.verbatim && !this.linksByPage.get(page)?.some((l) => l.kind === 'main' && l.status !== 'placed')) return null;
-            const again = await rereadPageItems(pdfjsSource(this.pdf, page), record.prepared, { apiKey, reasoningEffort: 'low' });
+            const again = await rereadPageItems(pdfjsSource(this.pdf, page), record.prepared, { apiKey });
             touched.add(page);
             record.pageReread = true;
             record.cost += again.usage.cost;

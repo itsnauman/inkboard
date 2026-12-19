@@ -23,9 +23,12 @@ import type { Token } from './types.ts';
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
-export const DEFAULT_MODEL = 'deepseek/deepseek-v4.1-flash-1017';
+const MISTRAL_NANO = 'mistralai/mistral-5-nano';
+const DEEPSEEK_FLASH = 'deepseek/deepseek-v4.1-flash-1017';
+export const DEFAULT_MODEL = MISTRAL_NANO;
+export const DEFAULT_EFFORT = 'low';
 
-export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high';
+export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'max';
 
 export interface CallOptions {
   apiKey: string;
@@ -84,11 +87,15 @@ interface JsonCall<T> {
 
 async function callJson<T>(call: JsonCall<T>, opts: CallOptions): Promise<CallResult<T>> {
   const model = opts.model ?? DEFAULT_MODEL;
-  // This snapshot offers none, low, high and max. Keep the extra reasoning
-  // budget for the rechecks that actually requested it.
+  const nano = model === MISTRAL_NANO;
+  const flash = model === DEEPSEEK_FLASH;
+  // Nano requires reasoning and supports low, high and max. The DeepSeek
+  // snapshot also accepts none when explicitly selected in the harness.
   let effort = opts.reasoningEffort;
-  if (model === DEFAULT_MODEL) {
-    if (!effort || effort === 'minimal') effort = 'low';
+  if (nano && effort === 'none') throw new OpenRouterError('Mistral 5 Nano requires reasoning. Use low, high or max.', 400, false);
+  if (nano || flash) {
+    effort ??= nano ? DEFAULT_EFFORT : 'low';
+    if (effort === 'minimal') effort = 'low';
     if (effort === 'medium') effort = 'high';
   }
   const body = {
@@ -111,7 +118,7 @@ async function callJson<T>(call: JsonCall<T>, opts: CallOptions): Promise<CallRe
       require_parameters: true,
       // Dense pages can time out on slower providers. Prefer fast routes
       // within the price ceiling (USD per million tokens), same model only.
-      ...(model === DEFAULT_MODEL ? {
+      ...(flash ? {
         order: ['relace/prime', 'wafer/us'],
         sort: 'throughput',
         max_price: { prompt: 0.25, completion: 0.55 },
@@ -136,7 +143,12 @@ async function callJson<T>(call: JsonCall<T>, opts: CallOptions): Promise<CallRe
         signal: opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout,
       });
       // OpenRouter can report a failure inside a 200 response, so always look at the body.
-      json = await res.json().catch(() => null);
+      json = await res.json().catch((e) => {
+        // A timeout after the headers arrive is still a timeout. Treating
+        // it as an empty answer would start another full-length request.
+        if (timeout.aborted || opts.signal?.aborted) throw e;
+        return null;
+      });
     } catch (e) {
       if (timeout.aborted) throw new OpenRouterError(`no answer within ${timeoutMs / 1000}s`, 408, false);
       throw e;
@@ -148,11 +160,10 @@ async function callJson<T>(call: JsonCall<T>, opts: CallOptions): Promise<CallRe
     usage.reasoningTokens += json?.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
     usage.cost += json?.usage?.cost ?? 0;
 
-    // Repeating a truncated request at full effort can spend the entire
-    // budget on deliberation again. Give transcription one direct attempt.
-    if (model === DEFAULT_MODEL && json?.choices?.[0]?.finish_reason === 'length') {
+    // Give a truncated transcription one more attempt at the model's lowest effort.
+    if ((nano || flash) && json?.choices?.[0]?.finish_reason === 'length') {
       if (attempt || effort === 'none') throw new OpenRouterError('model output was cut off', 200, false);
-      body.reasoning = { effort: 'none' };
+      body.reasoning = { effort: nano ? 'low' : 'none' };
       continue;
     }
     if (!error && res.ok && json?.choices?.[0]?.message?.content) {

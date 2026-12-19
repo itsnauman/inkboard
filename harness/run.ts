@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { assemble, summarize, type Assembly, type AssemblyStats } from '../src/assemble/assemble.ts';
 import { cleanSan } from '../src/assemble/board.ts';
-import { DEFAULT_MODEL, type ReasoningEffort } from '../src/perceive/openrouter.ts';
+import { DEFAULT_EFFORT, DEFAULT_MODEL, type ReasoningEffort } from '../src/perceive/openrouter.ts';
 import {
   PIPELINE_VERSION,
   PREPARE_VERSION,
@@ -36,10 +36,10 @@ function arg(name: string, fallback: string): string {
 const MODELS = arg('models', DEFAULT_MODEL).split(',');
 const PAGES = arg('pages', 'capablanca:29-34,175-179;digital:1-2');
 const CONCURRENCY = Number(arg('concurrency', '4'));
-const REASONING = arg('reasoning', 'low') as ReasoningEffort;
+const REASONING = arg('reasoning', DEFAULT_EFFORT) as ReasoningEffort;
 /** Model and effort for the per-diagram call; default: same model as the page call. */
 const DIAGRAM_MODEL = arg('diagram-model', '');
-const DIAGRAM_REASONING = arg('diagram-reasoning', 'low') as ReasoningEffort;
+const DIAGRAM_REASONING = arg('diagram-reasoning', DEFAULT_EFFORT) as ReasoningEffort;
 
 const slug = (model: string, effort: string) => `${model.replace(/[^\w.-]+/g, '_')}@${effort}`;
 

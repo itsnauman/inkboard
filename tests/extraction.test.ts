@@ -44,6 +44,18 @@ describe('digital chess annotations', () => {
     expect(short.tree.links.some((l) => l.reason?.includes('number corrected'))).toBe(false);
   });
 
+  it('corrects a reply numbered one move ahead after a note listing threats', () => {
+    const start = '*1.e4 *e6 *2.Nf3 Instead 2.d4 (threatening “e5” followed by “Nf3”) 3…d5 3.exd5';
+    const { line, tree } = replay(start + ' exd5 4.Nf3 (after “Ne5”) *2...d5');
+    expect(line('3…d5')).toBe('e4 e6 d4 d5');
+    expect(line('exd5')).toBe('e4 e6 d4 d5 exd5 exd5');
+    expect(line('4.Nf3')).toBe('e4 e6 d4 d5 exd5 exd5 Nf3');
+    expect(tree.links.at(-2)?.plan?.arrows).toEqual([['f3', 'e5']]);
+    expect(line('2...d5')).toBe('e4 e6 Nf3 d5');
+    expect(tree.links.filter((l) => l.status === 'repaired')).toHaveLength(1);
+    expect(replay(start + ' cxd4').tree.links.some((l) => l.reason?.includes('number corrected'))).toBe(false);
+  });
+
   it('keeps all the alternatives in a list, followed by an unnumbered reply to the game', () => {
     const { line } = replay('*1.d4 *d5 *2.c4 *e6 *3.Nc3 *3…Nf6 Or 3...c5, 3...Be7, and 3...Bb4. *4.cxd5 *exd5');
     for (const move of ['c5', 'Be7', 'Bb4']) {
@@ -198,6 +210,21 @@ describe('local and remote page reading', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('reserves high effort for a diagram that fails the local position checks', async () => {
+    const rows = expandPlacement(START_PLACEMENT)!.match(/.{8}/g)!;
+    const response = (rows: string[]) => new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({ rows, bottom: 'white', to_move: 'w' }) } }],
+    }));
+    const fetch = vi.fn().mockResolvedValueOnce(response(rows.map((row) => row.replace('K', '.'))))
+      .mockResolvedValueOnce(response(rows));
+    vi.stubGlobal('fetch', fetch);
+    const prepared = { ...await preparePage(src), diagrams: [diagram] };
+    const result = await readPreparedPage({ ...src, crop: async () => 'crop' }, prepared, 1, { apiKey: 'test' });
+    const requests = fetch.mock.calls.map(([, init]) => JSON.parse(init.body));
+    expect(requests.map((r) => [r.model, r.reasoning.effort])).toEqual([[DEFAULT_MODEL, 'low'], [DEFAULT_MODEL, 'high']]);
+    expect(result.perception.diagrams[0].rows).toEqual(rows);
+  });
+
   it('reads a noisy rank again locally and anchors the whole variation to the correct symbols', async () => {
     const words = tokens('b8 27 Eb7+ &a8 28 7 wins');
     words[5].box[2] += 0.012;
@@ -245,28 +272,64 @@ describe('local and remote page reading', () => {
     expect(actual.map((i) => [i.k, i.n, i.s])).toEqual([['var', 15, 'b'], ['var', 16, 'w'], ['plan', null, null]]);
   });
 
-  it('requests the DeepSeek snapshot, retries merged half-moves and discards invalid token ids', async () => {
+  it('requests Mistral 5 Nano, retries merged half-moves and discards invalid token ids', async () => {
     const fetch = vi.fn().mockResolvedValueOnce(wire([move('e4 e5', 0)]))
       .mockResolvedValueOnce(wire([move('e4', 0, 0, 88), move('e5', 1)]));
     vi.stubGlobal('fetch', fetch);
     const result = await readPage(tokens('e4 e5'), 'data:image/jpeg;base64,', { apiKey: 'test' });
     const body = JSON.parse(fetch.mock.calls[0][1].body);
-    expect(body.model).toBe('deepseek/deepseek-v4.1-flash-1017');
+    expect(body.model).toBe('mistralai/mistral-5-nano');
+    expect(body.provider).toEqual({ require_parameters: true });
     expect(body.reasoning.effort).toBe('low');
     expect(body.response_format.json_schema.strict).toBe(true);
     expect(result.value.items.map((item) => item.t)).toEqual([[0], [1]]);
     expect(result.usage.cost).toBeCloseTo(0.002);
   });
 
-  it('does not repeatedly pay for truncated reasoning', async () => {
+  it('retries a truncated recheck at low effort without disabling mandatory reasoning', async () => {
     const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({
       choices: [{ finish_reason: 'length', message: { content: '' } }], usage: { cost: 0.01 },
     }))).mockResolvedValueOnce(wire([move('e4', 0)]));
     vi.stubGlobal('fetch', fetch);
     const result = await readPage(tokens('e4'), 'image', { apiKey: 'test', reasoningEffort: 'medium' });
     const requests = fetch.mock.calls.map(([, init]) => JSON.parse(init.body));
-    expect(requests.map((r) => [r.model, r.reasoning.effort])).toEqual([[DEFAULT_MODEL, 'high'], [DEFAULT_MODEL, 'none']]);
+    expect(requests.map((r) => [r.model, r.reasoning.effort])).toEqual([[DEFAULT_MODEL, 'high'], [DEFAULT_MODEL, 'low']]);
     expect(result.usage.cost).toBeCloseTo(0.011);
+  });
+
+  it('stops after one retry when both Nano readings reach the token limit', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
+      new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '' } }] })));
+    vi.stubGlobal('fetch', fetch);
+    await expect(readPage(tokens('e4'), 'image', { apiKey: 'test', reasoningEffort: 'max' })).rejects.toThrow('cut off');
+    expect(fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)).reasoning.effort)).toEqual(['max', 'low']);
+  });
+
+  it('keeps the DeepSeek provider order and reasoning fallback for explicit comparisons', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ finish_reason: 'length' }] })))
+      .mockResolvedValueOnce(wire([move('e4', 0)]));
+    vi.stubGlobal('fetch', fetch);
+    await readPage(tokens('e4'), 'image', { apiKey: 'test', model: 'deepseek/deepseek-v4.1-flash-1017' });
+    const requests = fetch.mock.calls.map(([, init]) => JSON.parse(init.body));
+    expect(requests[0].provider.order).toEqual(['relace/prime', 'wafer/us']);
+    expect(requests.map((r) => r.reasoning.effort)).toEqual(['low', 'none']);
+  });
+
+  it('rejects disabled reasoning for Nano before sending any data', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    await expect(readPage(tokens('e4'), 'image', { apiKey: 'test', reasoningEffort: 'none' })).rejects.toThrow('requires reasoning');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not restart a timed-out response after receiving HTTP headers', async () => {
+    const fetch = vi.fn(async (_url: string, { signal }: RequestInit) => ({
+      ok: true, status: 200,
+      json: () => new Promise((_, reject) => signal!.addEventListener('abort', () => reject(signal!.reason))),
+    }));
+    vi.stubGlobal('fetch', fetch);
+    await expect(readPage(tokens('e4'), 'image', { apiKey: 'test', timeoutMs: 1 })).rejects.toMatchObject({ status: 408 });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('fixes shifted highlights and recovers a skipped numbered figurine alternative', () => {

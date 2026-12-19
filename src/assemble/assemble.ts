@@ -384,14 +384,17 @@ class Builder {
   // --- moves ---------------------------------------------------------------------
 
   /**
-   * A note can omit the ellipsis or repeat the preceding number.
+   * A note can omit the ellipsis or print an adjacent move number.
    * Keep the printed SAN. Only continue the active note if the next
    * printed number confirms the correction and all three moves replay
    * without any other repairs.
    */
   private misnumbered(item: PerceivedItem, index: number, items: PerceivedItem[], usual: Attachment | null): Attachment | null {
-    if (item.k !== 'var' || !item.n || !item.s || item.p || !this.cursor || this.afterFailure ||
-      items[index - 1]?.k !== 'var' || usual?.type === 'root') return null;
+    if (item.k !== 'var' || !item.n || !item.s || item.p || !this.cursor || this.afterFailure || usual?.type === 'root') return null;
+    // Ideas in a parenthetical aside draw arrows without advancing the variation.
+    let previous = index - 1;
+    while (items[previous]?.k === 'plan' && items[previous].d > item.d) previous--;
+    if (items[previous]?.k !== 'var') return null;
     const target = this.plyAt(this.cursor);
     if (target === null || Math.abs(plyOf(item.n, item.s) - target) > 2 || target === plyOf(item.n, item.s)) return null;
     const next = items[index + 1], last = items[index + 2];

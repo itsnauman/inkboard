@@ -385,7 +385,7 @@ function SettingsDialog({ settings, save, close }: { settings: Settings; save: A
         <Switch id="set-auto" label="Analyze pages as I read" value={auto} onChange={setAuto} />
         <Text color="secondary">
           Inkboard reads clear scores and familiar diagrams locally. With a key, it sends text and page images or crops
-          to DeepSeek V4.1 Flash 1017 via OpenRouter when needed. Those requests incur charges. Results are saved in this browser.
+          to Mistral 5 Nano via OpenRouter when needed. Those requests incur charges. Results are saved in this browser.
         </Text>
         <HStack hAlign="end" gap={2}>
           <Button variant="secondary" label="Cancel" onClick={close} />

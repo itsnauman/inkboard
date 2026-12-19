@@ -92,7 +92,7 @@ scan or figuring out a move or diagram, you can add an
 [OpenRouter](https://openrouter.ai) API key in **Settings**.
 
 With a key, Inkboard sends the text and images it needs to
-[DeepSeek V4.1 Flash 1017](https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017)
+[Mistral 5 Nano](https://openrouter.ai/mistralai/mistral-5-nano)
 through OpenRouter. OpenRouter charges for those requests. Inkboard saves
 the results in your browser.
 
