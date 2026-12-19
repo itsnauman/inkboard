@@ -18,6 +18,7 @@ export interface BookMeta {
   addedAt: number;
   openedAt: number;
   lastPage: number;
+  pageCount?: number;
 }
 
 function open(): Promise<IDBDatabase> {
@@ -96,7 +97,7 @@ export async function listBooks(): Promise<BookMeta[]> {
   return all.sort((a, b) => b.openedAt - a.openedAt);
 }
 
-export async function updateBook(hash: string, patch: Partial<Pick<BookMeta, 'lastPage' | 'openedAt' | 'name'>>): Promise<void> {
+export async function updateBook(hash: string, patch: Partial<Pick<BookMeta, 'lastPage' | 'pageCount' | 'openedAt' | 'name'>>): Promise<void> {
   const db = await open();
   const tx = db.transaction('books', 'readwrite');
   const store = tx.objectStore('books');

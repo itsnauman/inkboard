@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Divider } from '@astryxdesign/core/Divider';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
-import { Item } from '@astryxdesign/core/Item';
 import { Link } from '@astryxdesign/core/Link';
-import { List } from '@astryxdesign/core/List';
+import { List, ListItem } from '@astryxdesign/core/List';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Popover } from '@astryxdesign/core/Popover';
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList';
@@ -26,10 +26,11 @@ import {
   ChevronRight,
   Ellipsis,
   FolderOpen,
+  Minus,
   MoveHorizontal,
+  PanelRight,
+  Plus,
   Settings as Gear,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import type { BookMeta } from '../store/books.ts';
 import type { Settings } from '../store/settings.ts';
@@ -102,6 +103,7 @@ function Shell({ state: s, update, actions: a }: { state: State; update: Update;
   const settings = () => update({ options: false, dialog: 'settings' });
   const close = () => update({ dialog: null });
   const [original, setOriginal] = useState(false);
+  const docked = s.settings.boardLayout === 'side-by-side';
   const label = 'Reader options and analysis' + (s.failed || s.crawling ? ' · ' + s.status : '');
   return (
     <>
@@ -109,13 +111,13 @@ function Shell({ state: s, update, actions: a }: { state: State; update: Update;
         {s.title === null ? (
           <HStack gap={2} vAlign="center">
             <img src="/icons/icon-128.png" alt="" width="26" height="26" />
-            <Text weight="bold">Inkboard</Text>
+            <Text size="lg" weight="bold">Inkboard</Text>
           </HStack>
         ) : (
           <>
             <HStack gap={1} vAlign="center" className="tb-start">
               <IconButton id="home" variant="ghost" label="Back to library" icon={<Icon icon={ChevronLeft} />} onClick={a.home} />
-              <Text id="title" maxLines={1} hasTruncateTooltip>
+              <Text id="title" weight="medium" maxLines={1} hasTruncateTooltip>
                 {s.title}
               </Text>
             </HStack>
@@ -134,7 +136,7 @@ function Shell({ state: s, update, actions: a }: { state: State; update: Update;
                 label="Page"
                 isLabelHidden
                 size="sm"
-                width={66}
+                width="3.5rem"
                 min={1}
                 max={s.count || 1}
                 isIntegerOnly
@@ -155,12 +157,13 @@ function Shell({ state: s, update, actions: a }: { state: State; update: Update;
                 isDisabled={s.page >= s.count}
                 onClick={() => a.go(s.page + 1)}
               />
+              <Divider orientation="vertical" />
               <IconButton
                 id="zoom-out"
                 size="sm"
                 variant="ghost"
                 label="Zoom out"
-                icon={<Icon icon={ZoomOut} />}
+                icon={<Icon icon={Minus} />}
                 onClick={a.zoomOut}
               />
               <IconButton
@@ -176,13 +179,22 @@ function Shell({ state: s, update, actions: a }: { state: State; update: Update;
                 size="sm"
                 variant="ghost"
                 label="Zoom in"
-                icon={<Icon icon={ZoomIn} />}
+                icon={<Icon icon={Plus} />}
                 onClick={a.zoomIn}
               />
             </HStack>
           </>
         )}
         <HStack hAlign="end" vAlign="center" gap={1}>
+          {s.title !== null && (
+            <IconButton
+              id="board-layout"
+              variant="ghost"
+              label={docked ? 'Switch to floating board' : 'Dock board'}
+              icon={<Icon icon={PanelRight} color={docked ? 'blue' : 'inherit'} />}
+              onClick={() => a.save({ ...s.settings, boardLayout: docked ? 'floating' : 'side-by-side' })}
+            />
+          )}
           {s.title !== null && (
             <Popover
               label="Reader options"
@@ -234,10 +246,14 @@ function Shell({ state: s, update, actions: a }: { state: State; update: Update;
       </VisuallyHidden>
       {s.title === null && (
         <VStack as="main" id="shelf" gap={5} maxWidth={960} paddingInline={5}>
-          <HStack hAlign="between" vAlign="center">
-            <Heading level={1}>Library</Heading>
+          <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
+            <VStack gap={1}>
+              <Heading level={1}>Library</Heading>
+              <Text id="drop-hint" color="secondary">Drop a PDF anywhere to open it.</Text>
+            </VStack>
             <Button
               variant="primary"
+              size="lg"
               id="pick"
               label="Open PDF"
               icon={<Icon icon={FolderOpen} />}
@@ -253,40 +269,22 @@ function Shell({ state: s, update, actions: a }: { state: State; update: Update;
             />
           )}
           {s.books.length ? (
-            <List id="recent-list" aria-label="Recent books" hasDividers>
-              {s.books.map((b) => (
-                <Item
-                  key={b.hash}
-                  href={`?book=${b.hash}`}
-                  label={b.name}
-                  aria-label={`${b.name}, page ${b.lastPage}, ${(b.size / 1e6).toFixed(1)} MB`}
-                  labelLines={1}
-                  startContent={<Icon icon={BookOpen} />}
-                  endContent={
-                    <HStack gap={2} vAlign="center">
-                      <Text color="secondary" hasTabularNumbers>
-                        Page {b.lastPage}
-                      </Text>
-                      <Icon icon={ChevronRight} />
-                    </HStack>
-                  }
-                />
-              ))}
+            <List id="recent-list" aria-label="Recent books" edge="flush" hasDividers>
+              {s.books.map((book) => <BookRow key={book.hash} book={book} />)}
             </List>
           ) : (
             !s.notice && <Demo />
           )}
-          <HStack as="footer" hAlign="between" wrap="wrap" gap={2}>
-            <Text color="secondary">Drop a PDF anywhere to open it.</Text>
-            {!s.settings.apiKey && (
+          {!s.settings.apiKey && (
+            <HStack as="footer">
               <Text color="secondary">
-                <Link id="add-key" onClick={settings}>
+                <Link id="add-key" hasUnderline onClick={settings}>
                   Add an OpenRouter key
                 </Link>{' '}
-                for pages that need help.
+                to analyze pages Inkboard can’t read locally.
               </Text>
-            )}
-          </HStack>
+            </HStack>
+          )}
         </VStack>
       )}
       {s.dialog === 'settings' && <SettingsDialog settings={s.settings} save={a.save} close={close} />}
@@ -321,6 +319,27 @@ function Shell({ state: s, update, actions: a }: { state: State; update: Update;
         </VStack>
       </Dialog>
     </>
+  );
+}
+
+const openedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+
+function BookRow({ book }: { book: BookMeta }) {
+  const page = book.pageCount ? `Page ${book.lastPage} of ${book.pageCount}` : `Page ${book.lastPage}`;
+  const opened = `Opened ${openedDate.format(book.openedAt)}`;
+  return (
+    <ListItem
+      href={`?book=${book.hash}`}
+      label={<Text weight="medium" maxLines={2}>{book.name}</Text>}
+      aria-label={`${book.name}, ${page}, ${opened}, ${(book.size / 1e6).toFixed(1)} MB`}
+      description={opened}
+      startContent={<Icon icon={BookOpen} color="secondary" />}
+      endContent={
+        <Text color="secondary" hasTabularNumbers textWrap="nowrap">
+          {page}
+        </Text>
+      }
+    />
   );
 }
 
@@ -359,7 +378,7 @@ function SettingsDialog({ settings, save, close }: { settings: Settings; save: A
           <RadioListItem
             value="side-by-side"
             label="Side by side"
-            description="Keep the board on the right as you scroll through the PDF."
+            description="Keep the board beside the PDF, or below it in a narrow window."
           />
         </RadioList>
         <VStack gap={2}>

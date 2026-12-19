@@ -9,18 +9,17 @@
   color: var(--color-text-primary);
   border-radius: var(--radius-container);
   box-shadow: var(--shadow-high);
-  font: 13px/1.35 var(--font-family-body);
+  font: var(--font-size-base)/1.4 var(--font-family-body);
   user-select: none;
 }
 
 .ib-bar {
   display: flex;
   align-items: center;
-  gap: 2px;
-  height: 42px;
+  gap: var(--spacing-1);
+  height: var(--spacing-11);
   box-sizing: border-box;
-  padding: 0 6px 0 14px;
-  border-bottom: 1px solid var(--color-border);
+  padding-inline: var(--spacing-3) var(--spacing-2);
   cursor: grab;
   touch-action: none;
 }
@@ -33,15 +32,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-text-primary);
-  font-size: 13px;
-  font-weight: 700;
+  min-width: 0;
 }
 
 /* The evaluation bar and the framed board, side by side. The bar takes no room while the engine is off. */
 .ib-stage {
   display: flex;
   gap: 0;
-  padding: 8px 8px 0;
+  padding-inline: var(--spacing-2);
 }
 .ib-engine-on .ib-stage {
   gap: 6px;
@@ -173,12 +171,12 @@
 /* The line being followed, one row. */
 .ib-strip {
   display: flex;
-  gap: 2px;
-  padding: 8px 8px 4px;
+  gap: var(--spacing-1);
+  padding: var(--spacing-2) var(--spacing-2) var(--spacing-1);
   overflow-x: auto;
   scrollbar-width: none;
   white-space: nowrap;
-  min-height: 26px;
+  min-height: var(--size-element-sm);
 }
 .ib-strip::-webkit-scrollbar {
   display: none;
@@ -186,6 +184,13 @@
 
 .ib-move {
   flex: none;
+}
+/* The same blue selection follows a move from the example to the book. */
+#sample-moves [aria-current="step"],
+.ib-strip .ib-current {
+  background: var(--color-background-blue);
+  color: var(--color-text-blue);
+  font-weight: 600;
 }
 .ib-own:not(.ib-current) {
   color: var(--color-text-orange);
@@ -197,14 +202,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-text-secondary);
-  font: 550 12px/1.5 var(--font-family-body);
+  font: var(--font-size-sm)/1.5 var(--font-family-body);
+  font-variant-numeric: tabular-nums;
 }
 .ib-window:not(.ib-engine-on) .ib-engine {
   display: none;
 }
 .ib-score {
   color: var(--color-text-primary);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .ib-controls {
@@ -234,23 +240,16 @@
   );
 }
 
-/* Keep Expand and Close beside the draggable title when collapsed. */
-.ib-collapsed > :not(.ib-bar, .ib-controls) {
+.ib-collapsed > :not(.ib-bar) {
   display: none;
 }
 .ib-collapsed {
-  flex-direction: row;
-  align-items: center;
-  width: auto !important;
-  max-width: 280px;
+  max-width: 17.5rem;
 }
-.ib-collapsed .ib-controls {
-  flex: none;
-  padding: var(--spacing-1);
-}
-.ib-collapsed .ib-bar {
-  min-width: 0;
-  border-bottom: 0;
+@media (prefers-reduced-motion: reduce) {
+  .ib-eval-fill {
+    transition: none;
+  }
 }
 
 /* The move now on the board, marked on the page. */
@@ -296,5 +295,30 @@ body.reading.side-by-side {
   display: none;
 }
 .side-by-side .ib-stage {
-  padding: var(--spacing-3) var(--spacing-3) 0;
+  padding-inline: var(--spacing-3);
+}
+
+/* On a narrow portrait screen, give the page its full width above the board. */
+@media (max-width: 40rem) and (orientation: portrait) {
+  body.reading.side-by-side {
+    --dock-height: min(53dvh, 32rem);
+  }
+  .reading.side-by-side #viewerContainer {
+    right: 0;
+    bottom: var(--dock-height);
+  }
+  .reading.side-by-side .ib-window {
+    inset: auto 0 0;
+    height: var(--dock-height);
+    width: 100%;
+    border-inline-start: none;
+    border-top: thin solid var(--color-border);
+  }
+  .side-by-side .ib-stage {
+    width: min(100%, var(--dock-height) - 8rem);
+    align-self: center;
+  }
+  .side-by-side .ib-bar {
+    height: var(--spacing-8);
+  }
 }

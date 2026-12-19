@@ -4,12 +4,12 @@
 @import '@astryxdesign/theme-neutral/theme.css';
 
 html:root {
-  --bar: 56px;
+  --bar: calc(var(--size-element-md) + 2 * var(--spacing-3));
   color-scheme: light dark;
 }
 body {
   margin: 0;
-  background: var(--color-background-body);
+  background: var(--color-background-surface);
   color: var(--color-text-primary);
   font-family: var(--font-family-body);
 }
@@ -27,8 +27,8 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
-  padding: 0 12px;
+  gap: var(--spacing-4);
+  padding-inline: var(--spacing-3);
   background: var(--color-background-surface);
   border-bottom: 1px solid var(--color-border);
 }
@@ -37,11 +37,17 @@ body:not(.reading) #toolbar {
   position: static;
   display: flex;
   justify-content: space-between;
-  padding: 0 max(20px, calc((100% - 912px) / 2));
-  height: 64px;
+  padding-inline: max(var(--spacing-5), (100% - 60rem) / 2 + var(--spacing-5));
+  height: calc(2 * var(--spacing-8));
 }
 .tb-start {
   min-width: 0;
+}
+.tb-reading {
+  font-variant-numeric: tabular-nums;
+}
+#page-number {
+  text-align: center;
 }
 #page-count {
   white-space: nowrap;
@@ -76,6 +82,11 @@ body:not(.reading) #toolbar {
     grid-area: 2 / 1 / 3 / -1;
     justify-content: center;
     gap: var(--spacing-1);
+  }
+}
+@media (max-width: 23rem) {
+  .reading .tb-reading {
+    gap: 0;
   }
 }
 /* --- the page and what is drawn on it ----------------------------------------------------- */
@@ -179,13 +190,18 @@ body:not(.reading) #toolbar {
 }
 
 #shelf {
-  margin: clamp(24px, 6vh, 64px) auto;
+  margin: clamp(var(--spacing-5), 5vh, var(--spacing-10)) auto;
+}
+#pick {
+  flex: none;
+  max-width: 100%;
 }
 #sample {
   display: grid;
-  grid-template-columns: 43% minmax(0, 1fr);
+  grid-template-columns: 48% minmax(0, 1fr);
   align-items: center;
-  gap: var(--spacing-6);
+  gap: clamp(var(--spacing-6), 5vw, 4rem);
+  padding-block: var(--spacing-4);
 }
 #sample .ib-frame {
   margin: 0;
@@ -194,20 +210,50 @@ body:not(.reading) #toolbar {
 }
 #sample-moves {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--spacing-1);
+  grid-template-columns: 2ch repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--spacing-1) var(--spacing-2);
+}
+#sample-moves > :first-child {
+  grid-column: 2;
 }
 #sample-note {
-  min-height: 3lh;
+  min-height: 2lh;
 }
-@media (max-width: 700px) {
+@media (max-width: 44rem) {
+  #shelf {
+    margin-block: var(--spacing-5);
+  }
   #sample {
     grid-template-columns: minmax(0, 1fr);
+    margin-inline: auto;
+    width: min(100%, 25rem);
+    padding-block: 0;
     gap: var(--spacing-4);
   }
   #sample .ib-frame {
-    max-width: min(340px, 39vh);
+    max-width: min(100%, 38svh);
     justify-self: center;
+  }
+}
+@media (max-width: 30rem) {
+  #drop-hint {
+    display: none;
+  }
+}
+@media (22rem <= width <= 30rem) {
+  #sample-moves .sample-side {
+    display: none;
+  }
+  /* Two complete turns per line keep the board in view while stepping. */
+  #sample-moves {
+    grid-template-columns: repeat(2, auto minmax(0, 1fr) minmax(0, 1fr));
+    column-gap: var(--spacing-1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-mark {
+    transition: none;
   }
 }
 /* A drop anywhere on the page opens the book; while a file is held over it, say so. */

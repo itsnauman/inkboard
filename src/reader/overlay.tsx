@@ -98,7 +98,11 @@ export class PageOverlays {
     const target = layer.querySelector<HTMLElement>('.ink-active');
     if (!target || !this.wantScroll) return;
     this.wantScroll = false;
-    target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    target.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
   }
 
   private draw(pageDiv: HTMLElement, pageNumber: number): void {
@@ -155,7 +159,7 @@ export class PageOverlays {
           <Icon
             icon={chip.tone === 'busy' ? Hourglass : Check}
             size="sm"
-            color={chip.tone === 'busy' ? 'secondary' : 'success'}
+            color={chip.tone === 'busy' ? 'secondary' : 'blue'}
           />
           <VisuallyHidden>{chip.text}</VisuallyHidden>
         </>

@@ -132,7 +132,7 @@ export class BoardWindow {
       trustAllEvents: import.meta.env.DEV,
       movable: { free: false, showDests: true, rookCastle: false, events: { after: (from, to) => events.onMove(from, to) } },
       premovable: { enabled: false },
-      animation: { enabled: true, duration: 160 },
+      animation: { enabled: !matchMedia('(prefers-reduced-motion: reduce)').matches, duration: 160 },
       highlight: { lastMove: true, check: true },
       drawable: {
         enabled: true,
@@ -246,13 +246,33 @@ export class BoardWindow {
     const collapsed = !this.docked && this.placement.collapsed;
     const events = this.events;
     this.barRoot.render(
-      <Text className="ib-title" weight="bold" maxLines={1} hasTruncateTooltip>
-        {this.title}
-      </Text>,
+      <>
+        <Text className="ib-title" weight="semibold" maxLines={1} hasTruncateTooltip>
+          {this.title}
+        </Text>
+        {!this.docked && (
+          <>
+            <IconButton
+              size="sm"
+              variant="ghost"
+              label={collapsed ? 'Expand (B)' : 'Collapse (B)'}
+              icon={collapsed ? <Icon icon={Plus} /> : <Icon icon={Minus} />}
+              onClick={() => this.toggleCollapsed()}
+            />
+            <IconButton
+              size="sm"
+              variant="ghost"
+              label="Close (Esc)"
+              icon={<Icon icon={X} />}
+              onClick={() => events.onClose()}
+            />
+          </>
+        )}
+      </>,
     );
     this.controlsRoot.render(
       <>
-        {!collapsed && this.viewKind !== 'still' && (
+        {this.viewKind !== 'still' && (
           <HStack gap={0} vAlign="center">
             <IconButton
               size="sm"
@@ -297,38 +317,16 @@ export class BoardWindow {
           </HStack>
         )}
         <HStack gap={1} vAlign="center" wrap="wrap">
-          {!collapsed && (
-            <>
-              <FlipButton shortcut="F" onFlip={() => this.flip()} />
-              <ToggleButton
-                isIconOnly={!this.docked}
-                size="sm"
-                label="Engine"
-                tooltip="Engine evaluation on or off (E)"
-                icon={<Icon icon={Monitor} />}
-                isPressed={this.engineShown}
-                onPressedChange={() => events.onEngineToggle()}
-              />
-            </>
-          )}
-          {!this.docked && (
-            <>
-              <IconButton
-                size="sm"
-                variant="ghost"
-                label={collapsed ? 'Expand (B)' : 'Collapse (B)'}
-                icon={collapsed ? <Icon icon={Plus} /> : <Icon icon={Minus} />}
-                onClick={() => this.toggleCollapsed()}
-              />
-              <IconButton
-                size="sm"
-                variant="ghost"
-                label="Close (Esc)"
-                icon={<Icon icon={X} />}
-                onClick={() => events.onClose()}
-              />
-            </>
-          )}
+          <FlipButton shortcut="F" onFlip={() => this.flip()} />
+          <ToggleButton
+            isIconOnly={!this.docked}
+            size="sm"
+            label="Engine"
+            tooltip="Engine evaluation on or off (E)"
+            icon={<Icon icon={Monitor} />}
+            isPressed={this.engineShown}
+            onPressedChange={() => events.onEngineToggle()}
+          />
         </HStack>
       </>,
     );
@@ -342,7 +340,7 @@ export class BoardWindow {
         key={(own ? 'own' : 'book') + index}
         label={text}
         size="sm"
-        variant={current ? 'primary' : 'ghost'}
+        variant="ghost"
         className={`ib-move${current ? ' ib-current' : ''}${own ? ' ib-own' : ''}`}
         aria-current={current ? 'step' : undefined}
         onClick={() => this.events.onStep(own ? { own: index } : { book: index })}

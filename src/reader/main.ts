@@ -174,7 +174,7 @@ async function openBook(hash: string): Promise<boolean> {
   document.title = `${book.meta.name} · Inkboard`;
   const pdf = await reader.open(book.bytes, book.meta.lastPage);
   updateNavigation(reader.page, reader.pageCount);
-  void updateBook(hash, { openedAt: Date.now() });
+  void updateBook(hash, { openedAt: Date.now(), pageCount: reader.pageCount });
 
   analysis = new BookAnalysis(
     hash,
