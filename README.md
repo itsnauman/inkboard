@@ -32,8 +32,8 @@ Click **7.Qf3+** to pick up the line there.
 *Bartels–Carlsen, 2000 · Practical Chess, Month 11, Game 01, page 1*
 
 The notes continue with **7...Ke6**. Try dragging the king back to **e8**
-instead. You'll see **7...Ke8** in the move strip and Stockfish's suggestion,
-**8.Bxd5**, on the board. Click **Book** or press **Esc** to return to the notes.
+instead. You'll see **7...Ke8** in the move strip. Press **E** to turn on the
+engine and see Stockfish's suggestion, **8.Bxd5**, on the board. Click **Book** or press **Esc** to return to the notes.
 
 ## Open a book
 
@@ -52,8 +52,9 @@ Choose a layout in **Settings → Board layout**.
 - **Floating** opens the board over the page when you click a move or diagram.
   Drag the title bar to move it or the bottom corner to resize it.
 
-Use **←** and **→** to step through a line. Click **Engine** or press **E**
-to see how Stockfish evaluates the position and what it would play next.
+Use **←** and **→** to step through a line. The engine starts off. Click
+**Engine** or press **E** to see how Stockfish evaluates the position and what
+it would play next.
 Stockfish runs on your computer.
 
 Inkboard reads algebraic, figurine and old descriptive notation ("P—K 4",

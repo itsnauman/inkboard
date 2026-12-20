@@ -19,7 +19,6 @@ export interface BoardHost {
 
 const sameRef = (a: ItemRef | null, b: ItemRef | null) => a !== null && b !== null && a.page === b.page && a.index === b.index;
 
-const ENGINE_KEY = 'inkboard.engine';
 /** Wait this long after the position changes before starting the engine, so stepping quickly stays light. */
 const ENGINE_DELAY_MS = 180;
 
@@ -30,7 +29,8 @@ export class BoardController {
   private view: View | null = null;
   /** The tree the current view was built from. */
   private tree: Assembly | null = null;
-  private engineOn = localStorage.getItem(ENGINE_KEY) !== 'off';
+  /** The engine starts off each time Inkboard opens; the reader turns it on when they want it. */
+  private engineOn = false;
   private engineTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(host: BoardHost) {
@@ -157,7 +157,6 @@ export class BoardController {
 
   private toggleEngine(): void {
     this.engineOn = !this.engineOn;
-    localStorage.setItem(ENGINE_KEY, this.engineOn ? 'on' : 'off');
     this.evaluate();
   }
 
