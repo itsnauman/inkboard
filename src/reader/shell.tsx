@@ -8,6 +8,7 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
@@ -362,55 +363,58 @@ function SettingsDialog({ settings, save, close }: { settings: Settings; save: A
       }}
       width={460}
     >
-      <DialogHeader title="Settings" />
-      <VStack gap={4}>
-        <RadioList
-          label="Board layout"
-          htmlName="board-layout"
-          value={boardLayout}
-          onChange={(value) => setBoardLayout(value === 'side-by-side' ? value : 'floating')}
-        >
-          <RadioListItem
-            value="floating"
-            label="Floating"
-            description="Open a movable board over the PDF when you select a move."
-          />
-          <RadioListItem
-            value="side-by-side"
-            label="Side by side"
-            description="Keep the board beside the PDF, or below it in a narrow window."
-          />
-        </RadioList>
-        <VStack gap={2}>
-          <TextInput
-            id="set-key"
-            type="password"
-            label="OpenRouter API key"
-            autoComplete="off"
-            hasSpellCheck={false}
-            placeholder="sk-or-…"
-            value={key}
-            onChange={setKey}
-            onEnter={submit}
-          />
-          <Text color="secondary">
-            Get a key at{' '}
-            <Link href="https://openrouter.ai/keys" target="_blank" rel="noopener">
-              openrouter.ai/keys
-            </Link>
-            . It stays in this browser.
-          </Text>
-        </VStack>
-        <Switch id="set-auto" label="Analyze pages as I read" value={auto} onChange={setAuto} />
-        <Text color="secondary">
-          Inkboard reads clear scores and familiar diagrams locally. With a key, it sends text and page images or crops
-          to Mistral 5 Nano via OpenRouter when needed. Those requests incur charges. Results are saved in this browser.
-        </Text>
-        <HStack hAlign="end" gap={2}>
-          <Button variant="secondary" label="Cancel" onClick={close} />
-          <Button variant="primary" id="set-save" label="Save" onClick={submit} />
-        </HStack>
-      </VStack>
+      <Layout height="auto" header={<DialogHeader title="Settings" />}>
+        <LayoutContent>
+          <VStack gap={4}>
+            <RadioList
+              label="Board layout"
+              htmlName="board-layout"
+              value={boardLayout}
+              onChange={(value) => setBoardLayout(value === 'side-by-side' ? value : 'floating')}
+            >
+              <RadioListItem
+                value="floating"
+                label="Floating"
+                description="Open a movable board over the PDF when you select a move."
+              />
+              <RadioListItem
+                value="side-by-side"
+                label="Side by side"
+                description="Keep the board beside the PDF, or below it in a narrow window."
+              />
+            </RadioList>
+            <VStack gap={2}>
+              <TextInput
+                id="set-key"
+                type="password"
+                label="OpenRouter API key"
+                autoComplete="off"
+                hasSpellCheck={false}
+                placeholder="sk-or-…"
+                value={key}
+                onChange={setKey}
+                onEnter={submit}
+              />
+              <Text color="secondary">
+                Get a key at{' '}
+                <Link href="https://openrouter.ai/keys" target="_blank" rel="noopener">
+                  openrouter.ai/keys
+                </Link>
+                . It stays in this browser.
+              </Text>
+            </VStack>
+            <Switch id="set-auto" label="Analyze pages as I read" value={auto} onChange={setAuto} />
+            <Text color="secondary">
+              Inkboard reads clear scores and familiar diagrams locally. With a key, it sends text and page images or crops
+              to Mistral 5 Nano via OpenRouter when needed. Those requests incur charges. Results are saved in this browser.
+            </Text>
+            <HStack hAlign="end" gap={2}>
+              <Button variant="secondary" label="Cancel" onClick={close} />
+              <Button variant="primary" id="set-save" label="Save" onClick={submit} />
+            </HStack>
+          </VStack>
+        </LayoutContent>
+      </Layout>
     </Dialog>
   );
 }
