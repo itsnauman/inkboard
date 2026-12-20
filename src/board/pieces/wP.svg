@@ -1,9 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 74 74">
-  <linearGradient id="shade" x2="1" y2=".55">
-    <stop stop-color="#fffef0"/>
-    <stop offset="1" stop-color="#e5e2c5"/>
-  </linearGradient>
-  <g fill="url(#shade)" stroke="#211d18" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M17.5 65V59C17.5 51 24 46 33 44C21 40 23 28 35 25A6 6 0 1 1 39 25C51 28 53 40 41 44C50 46 56.5 51 56.5 59V65Z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs><linearGradient id="f" gradientUnits="userSpaceOnUse" x1="44.5" y1="13.5" x2="90.9" y2="27.5"><stop offset="0" stop-color="#fffeeb"/><stop offset="1" stop-color="#cfcebd"/></linearGradient><filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="1.8" dy="2" stdDeviation="2.2" flood-opacity="0.3"/></filter><path id="p" d="M50 18.41C45.04 18.41 40.41 22.97 40.87 28.05C41.08 30.47 42.5 32.27 43.77 34.25C42.46 34.93 41.04 35.53 39.82 36.37C33.23 40.88 30.9 47.37 35.19 54.45C36.42 56.48 38.37 57.91 40.12 59.47C33.06 62.56 25.82 66.42 23.52 74.45C22.37 78.51 22.77 84.92 22.94 89.18C31.91 89.73 41 89.4 50 89.4C59 89.4 68.09 89.73 77.06 89.18C77.23 84.92 77.63 78.51 76.48 74.45C74.18 66.42 66.94 62.56 59.88 59.47C61.63 57.91 63.58 56.48 64.81 54.45C69.1 47.37 66.77 40.88 60.18 36.37C58.96 35.53 57.54 34.93 56.23 34.25C57.5 32.27 58.92 30.47 59.13 28.05C59.59 22.97 54.96 18.41 50 18.41Z"/><clipPath id="pc"><use href="#p"/></clipPath></defs>
+<g filter="url(#s)">
+<use href="#p" fill="url(#f)"/><use href="#p" fill="none" stroke="#000" stroke-width="4.9" stroke-linejoin="round" clip-path="url(#pc)"/>
+</g>
 </svg>

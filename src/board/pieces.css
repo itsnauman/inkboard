@@ -1,4 +1,4 @@
-/* Scalable pieces drawn on a 74-unit square to match the wooden board. */
+/* Scalable pieces drawn on a 100-unit square, each with its own gradient and drop shadow. */
 .cg-wrap piece.king.white { background-image: url('./pieces/wK.svg'); }
 .cg-wrap piece.queen.white { background-image: url('./pieces/wQ.svg'); }
 .cg-wrap piece.rook.white { background-image: url('./pieces/wR.svg'); }

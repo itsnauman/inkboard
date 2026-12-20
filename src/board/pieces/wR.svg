@@ -1,10 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 74 74">
-  <linearGradient id="shade" x2="1" y2=".55">
-    <stop stop-color="#fffef0"/>
-    <stop offset="1" stop-color="#e5e2c5"/>
-  </linearGradient>
-  <g fill="url(#shade)" stroke="#211d18" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M20 14H26V19H33V14H41V19H48V14H54V24L49 29V50L54 55V60H58.5V65H15.5V60H20V55L25 50V29L20 24Z"/>
-    <path d="M20 24H54M25 29H49M25 50H49M20 55H54M20 60H54" fill="none" stroke="#211d18" stroke-width="1.7"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs><linearGradient id="f" gradientUnits="userSpaceOnUse" x1="44.5" y1="13.5" x2="90.9" y2="27.5"><stop offset="0" stop-color="#fffeeb"/><stop offset="1" stop-color="#cfcebd"/></linearGradient><filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="1.8" dy="2" stdDeviation="2.2" flood-opacity="0.3"/></filter><path id="p" d="M43.6 18.12L43.6 24.56L36.6 24.56L36.6 18.12L25.4 18.12L25.4 33.8L31.9 40.25L31.9 66.87L25.55 73.4L25.55 80.35L19.75 80.35L19.75 90.03L80.25 90.03L80.25 80.35L74.45 80.35L74.45 73.4L68.1 66.87L68.1 40.25L74.6 33.8L74.6 18.12L63.4 18.12L63.4 24.56L56.4 24.56L56.4 18.12Z"/><clipPath id="pc"><use href="#p"/></clipPath></defs>
+<g filter="url(#s)">
+<use href="#p" fill="url(#f)"/><use href="#p" fill="none" stroke="#000" stroke-width="4.9" stroke-linejoin="round" clip-path="url(#pc)"/><g clip-path="url(#pc)"><path d="M25 33.16H75M31 39.96H69M31 67.24H69M25 73.74H75M19 81.67H81" stroke="#000" stroke-width="2.3"/></g>
+</g>
 </svg>

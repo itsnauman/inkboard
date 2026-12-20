@@ -117,9 +117,7 @@
   mix-blend-mode: hard-light;
   pointer-events: none;
 }
-.ib-board piece {
-  filter: drop-shadow(0.6px 0.8px 0.55px rgb(37 18 7 / 0.46));
-}
+/* Resting pieces carry their own soft shadow inside the SVG. */
 .ib-board piece.dragging {
   filter: drop-shadow(0.15em 0.25em 0.12em rgb(0 0 0 / 0.3));
 }
